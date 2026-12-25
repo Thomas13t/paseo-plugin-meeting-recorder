@@ -18,5 +18,8 @@
   "homepage": "https://github.com/Thomas13t/paseo-plugin-meeting-recorder#readme",
   "bugs": {
     "url": "https://github.com/Thomas13t/paseo-plugin-meeting-recorder/issues"
-  }
+  },
+  "media": [
+    "assets/screenshot.png"
+  ]
 }

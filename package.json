@@ -28,6 +28,7 @@
     "index.server.ts",
     "tsconfig.json",
     "tsconfig.client.json",
+    "assets/",
     "client/",
     "server/",
     "shared/",
