@@ -130,9 +130,15 @@ function Form({ theme, initial }: { theme: PluginTheme; initial: SettingsView })
           />
           <SettingsSwitch
             label="Riconoscimento parlanti (Diarization)"
-            hint="Al primo uso scarica circa 45 MB di modelli."
+            hint="Richiede due modelli che Paseo non include."
             value={stt.diarization}
             onValueChange={(diarization) => setStt({ diarization })}
+          />
+          <SettingsSwitch
+            label="Autorizza il download dei modelli"
+            hint="Circa 45 MB, una sola volta, da github.com/k2-fsa/sherpa-onnx. Senza, i partecipanti remoti non vengono distinti."
+            value={stt.allowModelDownload}
+            onValueChange={(allowModelDownload) => setStt({ allowModelDownload })}
           />
           <SettingsSelect
             label="Lingua"

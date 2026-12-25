@@ -12,6 +12,8 @@ export const SettingsSchema = z.object({
       diarization: z.boolean().default(true),
       language: LanguageSchema.default("auto"),
       keepAudio: z.boolean().default(false),
+      /** Consent to download models from GitHub; nothing is downloaded without it. */
+      allowModelDownload: z.boolean().default(false),
     })
     .prefault({}),
   llm: z

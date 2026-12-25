@@ -11,4 +11,5 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il v
 - Riassunto strutturato con agente Paseo, Ollama o API compatibile OpenAI.
 - Esportazione in cartella/Obsidian, Apple Note, Notion e webhook.
 - Pulsante "Lavora con un agente" per aprire una conversazione su una riunione.
+- Download dei modelli solo dopo consenso esplicito.
 - Pannello workspace (Registra, Riunioni, Impostazioni) e tool agente `search_meetings`, `get_meeting_transcript`.

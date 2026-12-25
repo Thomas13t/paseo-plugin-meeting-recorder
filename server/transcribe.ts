@@ -27,12 +27,12 @@ export async function transcribeFile(
   const model = await resolveSttModel(settings.model);
   const modules = await paseoModules();
   const warnings: string[] = [];
-  const vadModel = await ensureVadModel(modules);
+  const vadModel = await ensureVadModel(modules, settings.allowModelDownload);
   let diarization: { segmentation: string; embedding: string; threshold: number } | null = null;
   if (settings.diarization) {
     onProgress(0, "Preparazione dei modelli per il riconoscimento dei parlanti");
     try {
-      diarization = { ...(await ensureDiarizationModels()), threshold: 0.7 };
+      diarization = { ...(await ensureDiarizationModels(settings.allowModelDownload)), threshold: 0.7 };
     } catch (error) {
       warnings.push(`Speaker recognition is unavailable: ${(error as Error).message}`);
     }

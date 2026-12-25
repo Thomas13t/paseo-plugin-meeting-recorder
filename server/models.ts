@@ -126,10 +126,12 @@ async function download(asset: { file: string; url: string; sha256: string }, di
   return target;
 }
 
+const CONSENT = "Allow the model download in Settings > Speech-to-text.";
+
 const assetsDir = () => join(dataDir(), "models");
 
 /** Silero VAD ships inside Paseo; it is copied out because native code cannot read an app archive. */
-export async function ensureVadModel(paseoModules: string): Promise<string> {
+export async function ensureVadModel(paseoModules: string, allowDownload: boolean): Promise<string> {
   const directory = assetsDir();
   await mkdir(directory, { recursive: true });
   const target = join(directory, VAD_ASSET.file);
@@ -142,15 +144,18 @@ export async function ensureVadModel(paseoModules: string): Promise<string> {
     await writeFile(target, await readFile(bundled));
     return target;
   } catch {
+    if (!allowDownload) throw new Error(`Voice detection model missing. ${CONSENT}`);
     return download(VAD_ASSET, directory);
   }
 }
 
-/** Paseo has no diarization models, so these two (about 45 MB) are downloaded once. */
-export async function ensureDiarizationModels(): Promise<{ segmentation: string; embedding: string }> {
+/** Paseo has no diarization models, so these two (about 45 MB) are downloaded once, with consent. */
+export async function ensureDiarizationModels(allowDownload: boolean): Promise<{ segmentation: string; embedding: string }> {
   const directory = assetsDir();
   await mkdir(directory, { recursive: true });
   const segmentation = join(directory, "sherpa-onnx-pyannote-segmentation-3-0", "model.onnx");
+  const present = existsSync(segmentation) && existsSync(join(directory, EMBEDDING_ASSET.file));
+  if (!present && !allowDownload) throw new Error(CONSENT);
   if (!existsSync(segmentation)) {
     const archive = await download(SEGMENTATION_ASSET, directory);
     await promisify(execFile)("/usr/bin/tar", ["-xjf", archive, "-C", directory]);

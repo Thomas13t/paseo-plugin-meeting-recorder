@@ -87,6 +87,13 @@ describe("echo removal on a real speaker recording", () => {
   });
 });
 
+describe("model download consent", () => {
+  it("downloads nothing until the user allows it", async () => {
+    const { ensureDiarizationModels } = await import("../server/models");
+    await expect(ensureDiarizationModels(false)).rejects.toThrow("Allow the model download");
+  });
+});
+
 describe("speech model detection", () => {
   it("recognizes engines from file names and ignores TTS", async () => {
     const { detectEngine, modelIdFromDirectory } = await import("../server/models");

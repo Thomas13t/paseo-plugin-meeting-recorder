@@ -62,7 +62,7 @@ Dopo aver concesso la registrazione schermo, riavvia Paseo. Il pulsante **Verifi
 ### Trascrizione
 
 - **Modello**: i modelli trovati in `local-speech`, oppure il default di dettatura di Paseo.
-- **Riconoscimento parlanti**: al primo uso scarica da GitHub (k2-fsa/sherpa-onnx) i modelli di segmentazione ed embedding, circa 45 MB, verificati con SHA-256, in `$PASEO_HOME/plugin-data/meeting-recorder/models`.
+- **Riconoscimento parlanti**: solo dopo aver attivato **Autorizza il download dei modelli**, scarica da GitHub (k2-fsa/sherpa-onnx) i modelli di segmentazione ed embedding, circa 45 MB, verificati con SHA-256, in `$PASEO_HOME/plugin-data/meeting-recorder/models`.
 - **Lingua**: ha effetto su Whisper; Parakeet la rileva da solo.
 - **Conserva l'audio**: disattivo di default. Il WAV resta comunque se la trascrizione fallisce o non rileva parlato. Un'ora occupa circa 230 MB.
 

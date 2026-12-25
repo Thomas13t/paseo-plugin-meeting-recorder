@@ -10,4 +10,4 @@ macOS 13 or later on Apple Silicon, Paseo 0.22.4 or later, one Paseo local speec
 
 ## Data and limits
 
-Audio and transcripts stay in the Paseo home folder. The transcript is sent to the summary engine you pick: the Paseo agent and OpenAI options send it to a cloud service, Ollama keeps it local. Exports send the content to the destinations you enable. Speaker recognition downloads about 45 MB of models once. The interface is in Italian.
+Audio and transcripts stay in the Paseo home folder. The transcript is sent to the summary engine you pick: the Paseo agent and OpenAI options send it to a cloud service, Ollama keeps it local. Exports send the content to the destinations you enable. Telling remote speakers apart needs two models that Paseo does not include: a pyannote segmentation model and a NeMo TitaNet speaker model, about 45 MB from the k2-fsa/sherpa-onnx releases on GitHub, checked against pinned SHA-256 hashes. They are downloaded only after you allow it in the plugin settings. The interface is in Italian.
