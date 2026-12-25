@@ -56,6 +56,37 @@ describe("echo removal", () => {
   });
 });
 
+describe("echo removal on a real speaker recording", () => {
+  const line = (channel: "mic" | "system", start: number, end: number, text: string): Segment => ({
+    start,
+    end,
+    channel,
+    speaker: channel === "mic" ? "Tu" : "Partecipante 1",
+    text,
+  });
+
+  it("keeps the user's words when one segment also holds echo", async () => {
+    const { removeEcho } = await import("../server/transcript");
+    const mixed = line("mic", 1, 9, "Questa frase la dico soltanto io nella stanza. Ciao a tutti, oggi parliamo del budget di gennaio.");
+    const remote = line("system", 4, 9, "Ciao a tutti, oggi parliamo del budget di gennaio.");
+    expect(removeEcho([mixed, remote])[0]!.text).toBe("Questa frase la dico soltanto io nella stanza.");
+  });
+
+  it("drops a garbled echo", async () => {
+    const { removeEcho } = await import("../server/transcript");
+    const garbled = line("mic", 28, 29, "Perfetto, allora io preparo le grappe petro venì.");
+    const remote = line("system", 29, 33, "Perfetto, allora io preparo le grafiche entrovenerdì.");
+    expect(removeEcho([garbled, remote])).toEqual([remote]);
+  });
+
+  it("leaves the same words said at another time", async () => {
+    const { removeEcho } = await import("../server/transcript");
+    const later = line("mic", 60, 63, "Perfetto, allora io preparo le grafiche.");
+    const remote = line("system", 29, 33, "Perfetto, allora io preparo le grafiche.");
+    expect(removeEcho([remote, later])).toHaveLength(2);
+  });
+});
+
 describe("speech model detection", () => {
   it("recognizes engines from file names and ignores TTS", async () => {
     const { detectEngine, modelIdFromDirectory } = await import("../server/models");
