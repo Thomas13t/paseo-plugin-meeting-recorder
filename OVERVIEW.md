@@ -1,0 +1,13 @@
+Meeting Recorder records your meetings on the Mac that runs the Paseo daemon, without a bot joining the call.
+
+## How it works
+
+Your microphone and the system audio are captured on separate channels. Transcription and speaker recognition run locally with the speech models Paseo already downloaded. A structured summary is then written by a Paseo agent, Ollama or an OpenAI compatible API, and exported where you choose. Agents can search past meetings.
+
+## Setup
+
+macOS 13 or later on Apple Silicon, Paseo 0.22.4 or later, one Paseo local speech model, and the Xcode Command Line Tools when building from source. macOS asks for Microphone and Screen & System Audio Recording permission.
+
+## Data and limits
+
+Audio and transcripts stay in the Paseo home folder. The transcript is sent to the summary engine you pick: the Paseo agent and OpenAI options send it to a cloud service, Ollama keeps it local. Exports send the content to the destinations you enable. Speaker recognition downloads about 45 MB of models once. The interface is in Italian.

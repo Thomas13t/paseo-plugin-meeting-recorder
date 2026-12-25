@@ -1,0 +1,13 @@
+# Changelog
+
+Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il versionamento è [semver](https://semver.org/lang/it/).
+
+## [1.0.0] - 2026-12-25
+
+### Aggiunto
+
+- Cattura nativa microfono + audio di sistema in WAV stereo 16 kHz (ScreenCaptureKit, AVAudioEngine).
+- Trascrizione locale con i modelli di Paseo e riconoscimento dei parlanti.
+- Riassunto strutturato con agente Paseo, Ollama o API compatibile OpenAI.
+- Esportazione in cartella/Obsidian, Apple Note, Notion e webhook.
+- Pannello workspace (Registra, Riunioni, Impostazioni) e tool agente `search_meetings`, `get_meeting_transcript`.
