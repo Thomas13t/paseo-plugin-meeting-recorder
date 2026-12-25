@@ -1,4 +1,4 @@
-import { type PluginWorkspacePanelProps, useRpc } from "@getpaseo/plugin/client";
+import { type PluginHostProps, useRpc } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -15,7 +15,8 @@ const TABS = [
   ["settings", "Impostazioni"],
 ] as const;
 
-export function MeetingRecorderPanel({ theme, layout }: PluginWorkspacePanelProps) {
+/** Used both as a workspace panel and as the screen behind the sidebar item. */
+export function MeetingRecorderPanel({ theme, layout }: Pick<PluginHostProps, "theme" | "layout">) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("record");
   const [openId, setOpenId] = useState<string | null>(null);
   const getStatus = useRpc(getStatusRpc);

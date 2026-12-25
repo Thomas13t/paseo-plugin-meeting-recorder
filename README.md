@@ -43,7 +43,7 @@ paseo plugin install ~/paseo-plugins/meeting-recorder/package
 
 L'archivio contiene già `bin/audio-capture`. Se il binario manca, il plugin lo compila al primo avvio con `swiftc`.
 
-Apri poi il Command Center (Cmd+K) in un workspace e scegli **Apri Meeting Recorder**.
+Compare la voce **Meeting Recorder** nella barra laterale. In un workspace puoi anche aprirlo come pannello dal Command Center (Cmd+K, **Apri Meeting Recorder**).
 
 ## Permessi macOS
 
