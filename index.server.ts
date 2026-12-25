@@ -14,6 +14,7 @@ import { allMeetings, createMeeting, deleteMeeting, matchMeeting, readMeeting, u
 import { getTranscriptTool, searchMeetingsTool } from "./server/tools";
 import type { Meeting } from "./shared/meeting";
 import {
+  archiveMeetingRpc,
   deleteMeetingRpc,
   exportMeetingRpc,
   getMeetingRpc,
@@ -140,8 +141,9 @@ export default function contribute(server: PluginServerContext) {
     lastFinishedId: pipeline.lastFinishedId,
   }));
 
-  server.handle(listMeetingsRpc, async ({ query }) => ({
+  server.handle(listMeetingsRpc, async ({ query, archived }) => ({
     meetings: (await allMeetings()).flatMap((meeting) => {
+      if (meeting.archived !== archived) return [];
       const match = matchMeeting(meeting, query);
       if (!match) return [];
       const { id, startedAt, durationSeconds, stage } = meeting;
@@ -174,6 +176,13 @@ export default function contribute(server: PluginServerContext) {
     assertIdle(id);
     if (!(await readMeeting(id)).audioFile) throw new Error("The audio of this meeting was not kept");
     await pipeline.enqueue({ id, paseo, transcribe: true });
+    return { id };
+  });
+
+  server.handle(archiveMeetingRpc, async ({ id, archived }) => {
+    await updateMeeting(id, (m) => {
+      m.archived = archived;
+    });
     return { id };
   });
 

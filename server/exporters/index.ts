@@ -80,6 +80,7 @@ export function testDestination(destination: Destination, output: Settings["outp
       audioFile: null,
       markdownFile: null,
       exports: [],
+      archived: false,
     };
     const options = { output, includeTranscript: false };
     if (destination === "appleNotes") return exportToAppleNotes(sample, options);

@@ -47,5 +47,7 @@ export const MeetingSchema = z.object({
   audioFile: z.string().nullable(),
   markdownFile: z.string().nullable(),
   exports: z.array(ExportResultSchema),
+  /** Hidden from the main list; still searchable by agents. */
+  archived: z.boolean().default(false),
 });
 export type Meeting = z.infer<typeof MeetingSchema>;

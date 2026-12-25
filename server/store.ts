@@ -58,6 +58,7 @@ export async function createMeeting(now = new Date()): Promise<Meeting> {
     audioFile: null,
     markdownFile: null,
     exports: [],
+    archived: false,
   });
 }
 

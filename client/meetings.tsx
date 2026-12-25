@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
 import {
+  archiveMeetingRpc,
   deleteMeetingRpc,
   exportMeetingRpc,
   getMeetingRpc,
@@ -41,10 +42,11 @@ interface Props {
 export function MeetingsTab({ theme, status, openId, setOpenId, navigation, workspaceId }: Props) {
   const strings = useStrings();
   const [query, setQuery] = useState("");
+  const [archived, setArchived] = useState(false);
   const list = useRpc(listMeetingsRpc);
   const meetings = useQuery({
-    queryKey: ["meeting-recorder", "list", query],
-    queryFn: () => list({ query }),
+    queryKey: ["meeting-recorder", "list", query, archived],
+    queryFn: () => list({ query, archived }),
     refetchInterval: 4000,
     enabled: !openId,
   });
@@ -62,6 +64,10 @@ export function MeetingsTab({ theme, status, openId, setOpenId, navigation, work
   }
   return (
     <View style={{ gap: 10 }}>
+      <Row>
+        <Button theme={theme} label={strings.list.current} selected={!archived} onPress={() => setArchived(false)} />
+        <Button theme={theme} label={strings.list.archived} selected={archived} onPress={() => setArchived(true)} />
+      </Row>
       <TextInput
         accessibilityLabel={strings.list.search}
         placeholder={strings.list.searchHint}
@@ -73,16 +79,16 @@ export function MeetingsTab({ theme, status, openId, setOpenId, navigation, work
       {meetings.error ? <Notice theme={theme} tone="danger" text={meetings.error.message} /> : null}
       {meetings.data && !meetings.data.meetings.length ? (
         <Label theme={theme} muted>
-          {query ? strings.list.noMatch : strings.list.empty}
+          {query ? strings.list.noMatch : archived ? strings.list.noArchived : strings.list.empty}
         </Label>
       ) : null}
       {meetings.data?.meetings.map((meeting) => (
+        <View key={meeting.id} style={{ gap: 8, padding: 12, borderRadius: 8, backgroundColor: theme.colors.surface1 }}>
         <Pressable
-          key={meeting.id}
           accessibilityRole="button"
           accessibilityLabel={strings.list.open(meeting.title)}
           onPress={() => setOpenId(meeting.id)}
-          style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: theme.colors.surface1 }}
+          style={{ gap: 4 }}
         >
           <Label theme={theme} bold>
             {meeting.title}
@@ -98,7 +104,63 @@ export function MeetingsTab({ theme, status, openId, setOpenId, navigation, work
             </Label>
           ) : null}
         </Pressable>
+        <MeetingActions
+          theme={theme}
+          id={meeting.id}
+          archived={archived}
+          busy={!!status?.jobs.some((j) => j.id === meeting.id) || status?.recording?.id === meeting.id}
+        />
+        </View>
       ))}
+    </View>
+  );
+}
+
+/** Archive or restore, and delete after a second press. */
+function MeetingActions({
+  theme,
+  id,
+  archived,
+  busy,
+  onDone,
+}: {
+  theme: PluginTheme;
+  id: string;
+  archived: boolean;
+  busy: boolean;
+  onDone?(): void;
+}) {
+  const strings = useStrings();
+  const queryClient = useQueryClient();
+  const archive = useRpc(archiveMeetingRpc);
+  const remove = useRpc(deleteMeetingRpc);
+  const [confirm, setConfirm] = useState(false);
+  const done = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["meeting-recorder", "list"] });
+    onDone?.();
+  };
+  const archiveMutation = useMutation({ mutationFn: () => archive({ id, archived: !archived }), onSuccess: done });
+  const deleteMutation = useMutation({ mutationFn: () => remove({ id }), onSuccess: done });
+  const error = archiveMutation.error ?? deleteMutation.error;
+  return (
+    <View style={{ gap: 6 }}>
+      <Row>
+        <Button
+          theme={theme}
+          label={archived ? strings.detail.unarchive : strings.detail.archive}
+          disabled={archiveMutation.isPending}
+          onPress={() => archiveMutation.mutate()}
+        />
+        <Button
+          theme={theme}
+          tone={confirm ? "danger" : "secondary"}
+          label={confirm ? strings.detail.confirmDelete : strings.detail.delete}
+          disabled={busy || deleteMutation.isPending}
+          onPress={() => (confirm ? deleteMutation.mutate() : setConfirm(true))}
+        />
+        {confirm ? <Button theme={theme} label={strings.detail.cancel} onPress={() => setConfirm(false)} /> : null}
+      </Row>
+      {error ? <Notice theme={theme} tone="danger" text={error.message} /> : null}
     </View>
   );
 }
@@ -120,7 +182,6 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
   }, [jobStage, refetch]);
 
   const [showTranscript, setShowTranscript] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [include, setInclude] = useState<boolean | null>(null);
   const getSettings = useRpc(getSettingsRpc);
   const settings = useQuery({ queryKey: ["meeting-recorder", "settings"], queryFn: () => getSettings({}) });
@@ -136,22 +197,13 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
   });
   const regenerate = useRpc(regenerateSummaryRpc);
   const retranscribe = useRpc(retranscribeRpc);
-  const remove = useRpc(deleteMeetingRpc);
   const exportNow = useRpc(exportMeetingRpc);
   const regenerateMutation = useMutation({ mutationFn: () => regenerate({ id }) });
   const retranscribeMutation = useMutation({ mutationFn: () => retranscribe({ id }) });
   const exportMutation = useMutation({ mutationFn: () => exportNow({ id, includeTranscript }), onSuccess: () => refetch() });
-  const deleteMutation = useMutation({
-    mutationFn: () => remove({ id }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["meeting-recorder", "list"] });
-      back();
-    },
-  });
-
   const data = meeting.data;
   const error =
-    meeting.error ?? conversationMutation.error ?? regenerateMutation.error ?? retranscribeMutation.error ?? exportMutation.error ?? deleteMutation.error;
+    meeting.error ?? conversationMutation.error ?? regenerateMutation.error ?? retranscribeMutation.error ?? exportMutation.error;
 
   return (
     <View style={{ gap: 14 }}>
@@ -220,15 +272,8 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
               {data.meeting.audioFile ? (
                 <Button theme={theme} label={strings.detail.retranscribe} disabled={!!job} onPress={() => retranscribeMutation.mutate()} />
               ) : null}
-              <Button
-                theme={theme}
-                tone={confirmDelete ? "danger" : "secondary"}
-                label={confirmDelete ? strings.detail.confirmDelete : strings.detail.delete}
-                disabled={!!job || deleteMutation.isPending}
-                onPress={() => (confirmDelete ? deleteMutation.mutate() : setConfirmDelete(true))}
-              />
-              {confirmDelete ? <Button theme={theme} label={strings.detail.cancel} onPress={() => setConfirmDelete(false)} /> : null}
             </Row>
+            <MeetingActions theme={theme} id={id} archived={data.meeting.archived} busy={!!job} onDone={back} />
           </View>
         </>
       ) : null}

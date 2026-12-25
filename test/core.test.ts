@@ -271,3 +271,17 @@ describe("plugin language", () => {
     expect(english).toContain("[Participant 1] Preparare i testi");
   });
 });
+
+describe("archiving", () => {
+  it("keeps older meetings visible and remembers the archived flag", async () => {
+    const { MeetingSchema } = await import("../shared/meeting");
+    const { updateMeeting, readMeeting } = await import("../server/store");
+    const meeting = await sampleMeeting();
+    const { archived, ...older } = meeting;
+    expect(MeetingSchema.parse(older).archived).toBe(false);
+    await updateMeeting(meeting.id, (m) => {
+      m.archived = true;
+    });
+    expect((await readMeeting(meeting.id)).archived).toBe(true);
+  });
+});

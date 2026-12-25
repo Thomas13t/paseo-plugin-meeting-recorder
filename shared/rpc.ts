@@ -54,7 +54,7 @@ export type MeetingListItem = z.infer<typeof MeetingListItemSchema>;
 
 export const listMeetingsRpc = defineRpc({
   name: "list_meetings",
-  input: z.object({ query: z.string().default("") }),
+  input: z.object({ query: z.string().default(""), archived: z.boolean().default(false) }),
   output: z.object({ meetings: z.array(MeetingListItemSchema) }),
 });
 
@@ -75,6 +75,11 @@ export const renameSpeakerRpc = defineRpc({
 });
 export const regenerateSummaryRpc = defineRpc({ name: "regenerate_summary", input: Id, output: Id });
 export const retranscribeRpc = defineRpc({ name: "retranscribe", input: Id, output: Id });
+export const archiveMeetingRpc = defineRpc({
+  name: "archive_meeting",
+  input: z.object({ id: z.string(), archived: z.boolean() }),
+  output: Id,
+});
 export const deleteMeetingRpc = defineRpc({ name: "delete_meeting", input: Id, output: Id });
 
 export const openConversationRpc = defineRpc({

@@ -95,6 +95,10 @@ Di default esce solo il riassunto. Con **Includi trascrizione completa** si aggi
 
 Apri una riunione e premi **Lavora con un agente**: parte una conversazione che ha già il riassunto e può leggere la trascrizione. Se il pannello è aperto in un workspace l'agente nasce lì, altrimenti nella cartella delle riunioni. Con Claude parte in modalità "Always Ask". Il contenuto della riunione viene inviato al provider dell'agente, anche se per i riassunti usi Ollama.
 
+## Archiviare ed eliminare
+
+Ogni riunione ha **Archive** e **Delete** nell'elenco e nella scheda aperta. Le archiviate stanno in **Archived** e restano cercabili dagli agenti. Delete chiede conferma e rimuove trascrizione, riassunto e audio; le copie già esportate restano dove sono.
+
 ## Tool per gli agenti
 
 - `search_meetings(query, limit)`

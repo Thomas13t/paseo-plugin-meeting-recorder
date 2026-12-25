@@ -2,6 +2,12 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il versionamento è [semver](https://semver.org/lang/it/).
 
+## [Unreleased]
+
+### Aggiunto
+
+- Archiviazione delle riunioni, ed eliminazione direttamente dall'elenco.
+
 ## [1.1.0] - 2026-12-25
 
 ### Aggiunto
