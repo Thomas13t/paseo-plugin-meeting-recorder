@@ -150,13 +150,39 @@ final class Mixer {
   private var timer: DispatchSourceTimer?
   private var startedAt = DispatchTime.now()
   private var ticks = 0
+  private var paused = false
+  private var pausedAt: UInt64 = 0
+  private var pausedTotal: UInt64 = 0
   /// Audio is written this far behind real time so both sources have delivered it.
   private let latency = 0.6
 
   init(writer: WavWriter) { self.writer = writer }
 
   private var framesDue: Int {
-    Int(Double(DispatchTime.now().uptimeNanoseconds - startedAt.uptimeNanoseconds) / 1e9 * outputSampleRate)
+    let now = paused ? pausedAt : DispatchTime.now().uptimeNanoseconds
+    return Int(Double(now - startedAt.uptimeNanoseconds - pausedTotal) / 1e9 * outputSampleRate)
+  }
+
+  /// Seconds of audio recorded so far, pauses excluded.
+  var seconds: Double { queue.sync { Double(framesDue) / outputSampleRate } }
+
+  /// Returns false when already in the requested state. Audio heard while paused is discarded.
+  func setPaused(_ value: Bool) -> Bool {
+    queue.sync {
+      if value == paused { return false }
+      let now = DispatchTime.now().uptimeNanoseconds
+      if value {
+        flush(upTo: framesDue)
+        paused = true
+        pausedAt = now
+      } else {
+        pausedTotal += now - pausedAt
+        paused = false
+      }
+      mic.pending.removeAll()
+      system.pending.removeAll()
+      return true
+    }
   }
 
   func start() {
@@ -169,15 +195,19 @@ final class Mixer {
   }
 
   func appendMic(_ samples: [Float]) {
-    queue.async { self.mic.append(samples, framesDueAtArrival: self.framesDue, written: self.writer.frames) }
+    queue.async {
+      if !self.paused { self.mic.append(samples, framesDueAtArrival: self.framesDue, written: self.writer.frames) }
+    }
   }
 
   func appendSystem(_ samples: [Float]) {
-    queue.async { self.system.append(samples, framesDueAtArrival: self.framesDue, written: self.writer.frames) }
+    queue.async {
+      if !self.paused { self.system.append(samples, framesDueAtArrival: self.framesDue, written: self.writer.frames) }
+    }
   }
 
   private func tick() {
-    flush(upTo: framesDue - Int(latency * outputSampleRate))
+    if !paused { flush(upTo: framesDue - Int(latency * outputSampleRate)) }
     // A source whose clock runs fast must not accumulate unbounded delay.
     let limit = Int(outputSampleRate * 2)
     if mic.pending.count > limit { mic.pending.removeFirst(mic.pending.count - limit) }
@@ -362,7 +392,7 @@ func permissionReport() -> [String: Any] {
 
 // MARK: - Menu bar indicator
 
-/// A small dot and the elapsed time in the macOS menu bar for as long as the recording runs, with a stop command.
+/// Elapsed time with pause/resume and stop buttons in the macOS menu bar, in one quiet colour.
 @MainActor
 final class RecordingIndicator: NSObject {
   private let item: NSStatusItem = {
@@ -375,48 +405,89 @@ final class RecordingIndicator: NSObject {
     item.autosaveName = name
     return item
   }()
-  private let startedAt = Date()
+  private let english: Bool
+  private let elapsed: () -> Double
+  private let onPause: (Bool) -> Void
   private let onStop: () -> Void
+  private let label = NSTextField(labelWithString: "")
+  private(set) var pauseButton = NSButton()
+  private(set) var stopButton = NSButton()
+  private var paused = false
   private var timer: Timer?
 
-  init(onStop: @escaping () -> Void) {
+  init(english: Bool, elapsed: @escaping () -> Double, onPause: @escaping (Bool) -> Void, onStop: @escaping () -> Void) {
+    self.english = english
+    self.elapsed = elapsed
+    self.onPause = onPause
     self.onStop = onStop
     super.init()
-    let menu = NSMenu()
-    menu.addItem(NSMenuItem(title: "Meeting Recorder: registrazione in corso", action: nil, keyEquivalent: ""))
-    menu.addItem(.separator())
-    let stop = NSMenuItem(title: "Ferma registrazione", action: #selector(stopRecording), keyEquivalent: "")
-    stop.target = self
-    menu.addItem(stop)
-    item.menu = menu
+    label.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+    label.textColor = .secondaryLabelColor
+    pauseButton = button("pause.fill", english ? "Pause" : "Pausa", #selector(togglePause))
+    stopButton = button("stop.fill", english ? "Stop recording" : "Ferma registrazione", #selector(stopRecording))
+    let stack = NSStackView(views: [label, pauseButton, stopButton])
+    stack.spacing = 7
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    if let host = item.button {
+      host.addSubview(stack)
+      NSLayoutConstraint.activate([
+        stack.centerXAnchor.constraint(equalTo: host.centerXAnchor),
+        stack.centerYAnchor.constraint(equalTo: host.centerYAnchor),
+      ])
+    }
     refresh()
-    let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+    // Room for the longest time, so the buttons do not move under the pointer.
+    item.length = 100
+    let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.refresh() }
     }
-    // `.common` keeps the clock running while the menu is open.
     RunLoop.main.add(timer, forMode: .common)
     self.timer = timer
   }
 
+  private func symbol(_ name: String, _ description: String) -> NSImage {
+    let image = NSImage(systemSymbolName: name, accessibilityDescription: description) ?? NSImage()
+    return image.withSymbolConfiguration(.init(pointSize: 10, weight: .regular)) ?? image
+  }
+
+  private func button(_ name: String, _ description: String, _ action: Selector) -> NSButton {
+    let button = NSButton(image: symbol(name, description), target: self, action: action)
+    button.isBordered = false
+    button.contentTintColor = .secondaryLabelColor
+    button.toolTip = description
+    button.widthAnchor.constraint(equalToConstant: 16).isActive = true
+    return button
+  }
+
   private func refresh() {
-    let total = Int(Date().timeIntervalSince(startedAt))
-    let clock = total >= 3600
+    let total = Int(elapsed())
+    label.stringValue = total >= 3600
       ? String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
       : String(format: "%02d:%02d", total / 60, total % 60)
-    // Deliberately quiet: a small dot and the time in the secondary label colour.
-    let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
-    let title = NSMutableAttributedString(string: "● ", attributes: [
-      .foregroundColor: NSColor.systemRed.withAlphaComponent(0.8),
-      .font: NSFont.systemFont(ofSize: 7),
-      .baselineOffset: 1.5,
-    ])
-    title.append(NSAttributedString(string: clock, attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
-    item.button?.attributedTitle = title
+    label.textColor = paused ? .tertiaryLabelColor : .secondaryLabelColor
+  }
+
+  /// Shows the state decided by the recorder, whether it was changed here or from Paseo.
+  func show(paused value: Bool) {
+    paused = value
+    let description = value ? (english ? "Resume" : "Riprendi") : (english ? "Pause" : "Pausa")
+    pauseButton.image = symbol(value ? "play.fill" : "pause.fill", description)
+    pauseButton.toolTip = description
+    refresh()
   }
 
   /// Where the item was placed, or nil when macOS did not put it on screen.
   var frame: NSRect? { item.button?.window?.frame }
 
+  /// Whether a click in the middle of `button` would reach it.
+  func receivesClicks(_ button: NSButton) -> Bool {
+    guard let content = button.window?.contentView else { return false }
+    content.layoutSubtreeIfNeeded()
+    let middle = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+    return content.hitTest(content.superview?.convert(middle, from: nil) ?? middle) === button
+  }
+
+  @objc private func togglePause() { onPause(!paused) }
   @objc private func stopRecording() { onStop() }
 
   func remove() {
@@ -455,9 +526,12 @@ func record(to path: String) async {
     signalSources.append(source)
   }
   signal(SIGPIPE, SIG_IGN)
+  // "pause" and "resume" travel on the same stream as stop requests, so they are applied in order.
   Thread.detachNewThread {
     while let line = readLine() {
-      if line.trimmingCharacters(in: .whitespaces) == "stop" { break }
+      let command = line.trimmingCharacters(in: .whitespaces)
+      if command == "stop" { break }
+      if command == "pause" || command == "resume" { stopper.yield(command) }
     }
     stopper.yield("stdin") // "stop" or the parent closed the pipe
   }
@@ -472,9 +546,21 @@ func record(to path: String) async {
     fail("capture_failed", error.localizedDescription)
   }
   emit(["event": "ready", "path": path, "sampleRate": Int(outputSampleRate), "channels": 2])
-  let indicator = await RecordingIndicator { stopper.yield("menu") }
+  let english = arguments.firstIndex(of: "--language").map { $0 + 1 < arguments.count && arguments[$0 + 1] == "en" } ?? false
+  let indicator = await RecordingIndicator(
+    english: english,
+    elapsed: { mixer.seconds },
+    onPause: { stopper.yield($0 ? "pause" : "resume") },
+    onStop: { stopper.yield("menu") })
 
-  for await _ in stops { break }
+  for await command in stops {
+    guard command == "pause" || command == "resume" else { break }
+    let paused = command == "pause"
+    if mixer.setPaused(paused) {
+      emit(["event": paused ? "paused" : "resumed", "seconds": mixer.seconds])
+      await indicator.show(paused: paused)
+    }
+  }
   await indicator.remove()
   microphone.stop()
   await system.stop()
@@ -525,13 +611,24 @@ case "request":
   }
   RunLoop.main.run()
 case "indicator-test":
-  // Shows the menu bar item for three seconds. Records nothing.
+  // Shows the menu bar item for a few seconds and exercises its buttons. Records nothing.
   NSApplication.shared.setActivationPolicy(.accessory)
   Task { @MainActor in
-    let indicator = RecordingIndicator {}
-    try? await Task.sleep(nanoseconds: 3_000_000_000)
+    var pressed: [String] = []
+    let indicator = RecordingIndicator(
+      english: true, elapsed: { 754 },
+      onPause: { pressed.append($0 ? "pause" : "resume") },
+      onStop: { pressed.append("stop") })
+    try? await Task.sleep(nanoseconds: 1_500_000_000)
+    let clickable = indicator.receivesClicks(indicator.pauseButton) && indicator.receivesClicks(indicator.stopButton)
+    indicator.pauseButton.performClick(nil)
+    indicator.show(paused: true)
+    indicator.pauseButton.performClick(nil)
+    indicator.stopButton.performClick(nil)
+    try? await Task.sleep(nanoseconds: 1_500_000_000)
     let frame = indicator.frame
-    emit(["event": "indicator", "visible": frame != nil, "width": frame?.width ?? 0, "x": frame?.minX ?? 0, "y": frame?.minY ?? 0])
+    emit(["event": "indicator", "visible": frame != nil, "width": frame?.width ?? 0, "x": frame?.minX ?? 0,
+          "clickable": clickable, "pressed": pressed])
     indicator.remove()
     exit(0)
   }

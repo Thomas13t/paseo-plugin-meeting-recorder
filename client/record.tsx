@@ -3,15 +3,10 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useMutation } from "@tanstack/react-query";
 import { View } from "react-native";
 import type { Stage } from "../shared/meeting";
-import { permissionsRpc, type Status, startRecordingRpc, stopRecordingRpc } from "../shared/rpc";
-import { Button, clock, Label, Notice, Row } from "./kit";
+import { pauseRecordingRpc, permissionsRpc, type Status, startRecordingRpc, stopRecordingRpc } from "../shared/rpc";
+import { Button, clock, Label, Notice, Row, useStrings } from "./kit";
 
-const STEPS: [Stage, string][] = [
-  ["recording", "Registrazione"],
-  ["transcribing", "Trascrizione"],
-  ["summarizing", "Riassunto"],
-  ["exporting", "Esportazione"],
-];
+const STEPS = ["recording", "transcribing", "summarizing", "exporting"] as const;
 
 function Meter({ theme, label, level }: { theme: PluginTheme; label: string; level: number }) {
   return (
@@ -27,10 +22,11 @@ function Meter({ theme, label, level }: { theme: PluginTheme; label: string; lev
 }
 
 function Steps({ theme, current }: { theme: PluginTheme; current: Stage }) {
-  const index = STEPS.findIndex(([stage]) => stage === current);
+  const index = STEPS.findIndex((stage) => stage === current);
+  const strings = useStrings();
   return (
     <Row>
-      {STEPS.map(([stage, label], i) => (
+      {STEPS.map((stage, i) => (
         <Label
           key={stage}
           theme={theme}
@@ -38,7 +34,7 @@ function Steps({ theme, current }: { theme: PluginTheme; current: Stage }) {
           bold={i === index}
           color={i < index ? theme.colors.statusSuccess : i === index ? theme.colors.foreground : theme.colors.foregroundMuted}
         >
-          {`${i < index ? "✓" : i === index ? "●" : "○"} ${label}`}
+          {`${i < index ? "✓" : i === index ? "●" : "○"} ${strings.stages[stage]}`}
         </Label>
       ))}
     </Row>
@@ -58,15 +54,18 @@ export function RecordTab({
   refresh(): void;
   open(id: string): void;
 }) {
+  const strings = useStrings();
   const start = useRpc(startRecordingRpc);
   const stop = useRpc(stopRecordingRpc);
   const permissions = useRpc(permissionsRpc);
+  const pause = useRpc(pauseRecordingRpc);
+  const pauseMutation = useMutation({ mutationFn: (paused: boolean) => pause({ paused }), onSettled: refresh });
   const startMutation = useMutation({ mutationFn: () => start({}), onSettled: refresh });
   const stopMutation = useMutation({ mutationFn: () => stop({}), onSettled: refresh });
   const permissionMutation = useMutation({ mutationFn: () => permissions({ request: true }) });
 
   const recording = status?.recording;
-  const failure = error ?? startMutation.error?.message ?? stopMutation.error?.message ?? status?.lastError;
+  const failure = error ?? startMutation.error?.message ?? stopMutation.error?.message ?? pauseMutation.error?.message ?? status?.lastError;
   const granted = permissionMutation.data;
 
   return (
@@ -76,21 +75,26 @@ export function RecordTab({
           {clock(recording?.seconds ?? 0)}
         </Label>
         {recording ? (
-          <Button theme={theme} tone="danger" label="■ Ferma registrazione" disabled={recording.starting || stopMutation.isPending} onPress={() => stopMutation.mutate()} />
+          <Row>
+            <Button theme={theme} label={recording.paused ? strings.record.resume : strings.record.pause} disabled={recording.starting || stopMutation.isPending || pauseMutation.isPending} onPress={() => pauseMutation.mutate(!recording.paused)} />
+            <Button theme={theme} label={strings.record.stop} disabled={recording.starting || stopMutation.isPending} onPress={() => stopMutation.mutate()} />
+          </Row>
         ) : (
-          <Button theme={theme} tone="primary" label="● Avvia registrazione" disabled={!status || startMutation.isPending} onPress={() => startMutation.mutate()} />
+          <Button theme={theme} tone="primary" label={strings.record.start} disabled={!status || startMutation.isPending} onPress={() => startMutation.mutate()} />
         )}
         <Label theme={theme} muted size="sm">
           {recording?.starting || startMutation.isPending
-            ? "Avvio in corso… controlla eventuali richieste di permesso di macOS."
-            : "Informa i partecipanti prima di registrare. Con le cuffie i parlanti si distinguono meglio."}
+            ? strings.record.starting
+            : recording?.paused
+              ? strings.record.paused
+              : strings.record.consent}
         </Label>
       </View>
 
       {recording && !recording.starting && (
         <View style={{ gap: 10 }}>
-          <Meter theme={theme} label="Microfono (Tu)" level={recording.mic} />
-          <Meter theme={theme} label="Audio di sistema (Partecipanti)" level={recording.system} />
+          <Meter theme={theme} label={strings.record.mic} level={recording.mic} />
+          <Meter theme={theme} label={strings.record.system} level={recording.system} />
           <Steps theme={theme} current="recording" />
         </View>
       )}
@@ -102,7 +106,7 @@ export function RecordTab({
           </Label>
           <Steps theme={theme} current={job.stage} />
           <Label theme={theme} muted size="sm">
-            {job.progress === null ? job.detail : `${job.detail} (${Math.round(job.progress * 100)}%)`}
+            {`${strings.progress[job.detail] ?? job.detail}${job.progress === null ? "" : ` (${Math.round(job.progress * 100)}%)`}`}
           </Label>
         </View>
       ))}
@@ -111,18 +115,18 @@ export function RecordTab({
 
       {status?.lastFinishedId && !status.jobs.length && !recording ? (
         <Row>
-          <Button theme={theme} label="Apri l'ultima riunione" onPress={() => open(status.lastFinishedId!)} />
+          <Button theme={theme} label={strings.record.openLast} onPress={() => open(status.lastFinishedId!)} />
         </Row>
       ) : null}
 
       <Row>
-        <Button theme={theme} label="Verifica permessi macOS" disabled={permissionMutation.isPending} onPress={() => permissionMutation.mutate()} />
+        <Button theme={theme} label={strings.record.checkPermissions} disabled={permissionMutation.isPending} onPress={() => permissionMutation.mutate()} />
       </Row>
       {granted ? (
         <Notice
           theme={theme}
           tone={granted.microphone === "granted" && granted.screenRecording === "granted" ? "success" : "warning"}
-          text={`Microfono: ${granted.microphone} · Registrazione schermo e audio: ${granted.screenRecording}`}
+          text={strings.record.permissions(granted.microphone, granted.screenRecording)}
         />
       ) : null}
       {permissionMutation.error ? <Notice theme={theme} tone="danger" text={permissionMutation.error.message} /> : null}

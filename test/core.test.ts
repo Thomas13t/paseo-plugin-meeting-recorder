@@ -134,8 +134,8 @@ describe("store and exports", () => {
     const meeting = await sampleMeeting();
     expect(meeting.markdownFile).toMatch(/2026-01-02T10-30-00-lancio-del-sito\.md$/);
     const markdown = await readFile(meeting.markdownFile!, "utf8");
-    expect(markdown.indexOf("## Executive Summary")).toBeLessThan(markdown.indexOf("## Trascrizione completa"));
-    expect(markdown).toContain("- [ ] [Partecipante 1] Preparare i testi");
+    expect(markdown.indexOf("## Executive Summary")).toBeLessThan(markdown.indexOf("## Full transcript"));
+    expect(markdown).toContain("- [ ] [Participant 1] Preparare i testi");
     const { matchMeeting, readMeeting } = await import("../server/store");
     expect(matchMeeting(meeting, "quindici lancio")?.snippet).toBeTruthy();
     expect(matchMeeting(meeting, "inesistente")).toBeNull();
@@ -152,7 +152,7 @@ describe("store and exports", () => {
     const content = await readFile(plain!.detail, "utf8");
     expect(content).toMatch(/^---\nmeeting_id: /);
     expect(content).toContain("  - meeting");
-    expect(content).not.toContain("Trascrizione completa");
+    expect(content).not.toContain("Full transcript");
 
     await exportMeetingTo(meeting, { ...output, transcriptPlacement: "separate" }, ["folder"], true);
     expect((await readdir(vault)).filter((f) => f.endsWith("-transcript.md"))).toHaveLength(1);
@@ -160,7 +160,7 @@ describe("store and exports", () => {
     const files = await readdir(vault);
     expect(files).toHaveLength(1);
     const inline = await readFile(join(vault, files[0]!), "utf8");
-    expect(inline).toContain("<details><summary>Trascrizione completa</summary>");
+    expect(inline).toContain("<details><summary>Full transcript</summary>");
     expect(inline).toContain("&lt;script>");
   });
 
@@ -185,7 +185,7 @@ describe("store and exports", () => {
     server.close();
     expect(ok!.ok).toBe(true);
     expect(failed!.ok).toBe(false);
-    expect(received[0]).toMatchObject({ title: "Lancio del sito", actionItems: summary.actionItems });
+    expect(received[0]).toMatchObject({ title: "Lancio del sito", actionItems: [{ owner: "Participant 1", task: "Preparare i testi" }] });
     expect(received[0].transcript).toBeUndefined();
     expect(received[1].transcript).toContain("Lanciamo il sito");
   });
@@ -251,5 +251,23 @@ describe("plugin contracts", () => {
   it("define every RPC (the SDK rejects invalid method names at load time)", async () => {
     const contracts = await import("../shared/rpc");
     expect(contracts.startRecordingRpc.name).toBe("start_recording");
+  });
+});
+
+describe("plugin language", () => {
+  it("is English by default and renders in Italian when chosen", async () => {
+    const { setLanguage } = await import("../server/language");
+    const { masterMarkdown } = await import("../server/render");
+    expect(SettingsSchema.parse({}).ui.language).toBe("en");
+    const meeting = await sampleMeeting();
+    setLanguage("it");
+    const italian = masterMarkdown(meeting);
+    setLanguage("en");
+    expect(italian).toContain("## Punti Chiave Discussi");
+    expect(italian).toContain("[00:00:01] Tu:");
+    const english = masterMarkdown(meeting);
+    expect(english).toContain("## Key Points");
+    expect(english).toContain("[00:00:01] You:");
+    expect(english).toContain("[Participant 1] Preparare i testi");
   });
 });

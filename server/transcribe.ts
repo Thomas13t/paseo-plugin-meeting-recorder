@@ -30,7 +30,7 @@ export async function transcribeFile(
   const vadModel = await ensureVadModel(modules, settings.allowModelDownload);
   let diarization: { segmentation: string; embedding: string; threshold: number } | null = null;
   if (settings.diarization) {
-    onProgress(0, "Preparazione dei modelli per il riconoscimento dei parlanti");
+    onProgress(0, "models");
     try {
       diarization = { ...(await ensureDiarizationModels(settings.allowModelDownload)), threshold: 0.7 };
     } catch (error) {

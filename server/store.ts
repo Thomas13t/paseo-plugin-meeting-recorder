@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { type Meeting, MeetingSchema } from "../shared/meeting";
 import { meetingsDir } from "./paths";
-import { masterMarkdown, meetingTitle, participants, slugify, transcriptLines } from "./render";
+import { masterMarkdown, meetingTitle, participants, slugify, transcriptLines, namesFor } from "./render";
 
 const ID_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}(-\d+)?$/;
 const locks = new Map<string, Promise<unknown>>();
@@ -104,7 +104,7 @@ export function matchMeeting(meeting: Meeting, query: string): { snippet: string
     meeting.startedAt.slice(0, 10),
     summary ? [summary.executiveSummary, ...summary.keyPoints, ...summary.decisions].join("\n") : "",
     summary ? summary.actionItems.map((a) => `${a.owner}: ${a.task}`).join("\n") : "",
-    transcriptLines(meeting.segments, meeting.speakerNames),
+    transcriptLines(meeting.segments, namesFor(meeting)),
   ].join("\n");
   const haystack = fold(text);
   const terms = fold(query).split(/\s+/).filter(Boolean);

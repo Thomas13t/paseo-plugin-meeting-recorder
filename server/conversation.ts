@@ -1,6 +1,6 @@
 import type { Meeting } from "../shared/meeting";
 import { meetingsDir } from "./paths";
-import { applyNames, meetingTitle, summaryMarkdown } from "./render";
+import { applyNames, meetingTitle, summaryMarkdown, namesFor } from "./render";
 import { type Paseo, pickPaseoModel } from "./summary";
 
 export function conversationPrompt(meeting: Meeting): string {
@@ -23,7 +23,7 @@ export async function openConversation(
 ): Promise<string> {
   const provider = configured.trim() || (await pickPaseoModel(paseo));
   const options = {
-    title: applyNames(meetingTitle(meeting), meeting.speakerNames),
+    title: applyNames(meetingTitle(meeting), namesFor(meeting)),
     prompt: conversationPrompt(meeting),
     // Meeting text is untrusted, so Claude asks before acting. The mode can be changed in the chat.
     config: { provider, ...(provider.startsWith("claude/") ? { modeId: "default" } : {}) },

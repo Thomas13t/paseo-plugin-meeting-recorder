@@ -17,7 +17,14 @@ export type Job = z.infer<typeof JobSchema>;
 
 export const StatusSchema = z.object({
   recording: z
-    .object({ id: z.string(), seconds: z.number(), mic: z.number(), system: z.number(), starting: z.boolean() })
+    .object({
+      id: z.string(),
+      seconds: z.number(),
+      mic: z.number(),
+      system: z.number(),
+      starting: z.boolean(),
+      paused: z.boolean(),
+    })
     .nullable(),
   jobs: z.array(JobSchema),
   lastError: z.string().nullable(),
@@ -27,6 +34,11 @@ export type Status = z.infer<typeof StatusSchema>;
 
 export const startRecordingRpc = defineRpc({ name: "start_recording", input: Empty, output: Id });
 export const stopRecordingRpc = defineRpc({ name: "stop_recording", input: Empty, output: Id });
+export const pauseRecordingRpc = defineRpc({
+  name: "pause_recording",
+  input: z.object({ paused: z.boolean() }),
+  output: z.object({ paused: z.boolean() }),
+});
 export const getStatusRpc = defineRpc({ name: "get_status", input: Empty, output: StatusSchema });
 
 export const MeetingListItemSchema = z.object({

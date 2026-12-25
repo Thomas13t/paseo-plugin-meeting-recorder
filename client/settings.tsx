@@ -14,26 +14,26 @@ import { View } from "react-native";
 import type { Destination } from "../shared/meeting";
 import { getSettingsRpc, listAvailableModelsRpc, type SettingsView, testExportRpc, updateSettingsRpc } from "../shared/rpc";
 import { PASEO_DEFAULT_MODEL, type SecretName, type Settings } from "../shared/settings";
-import { Button, Label, Notice, Row } from "./kit";
+import { Button, Label, Notice, Row, useStrings } from "./kit";
 
-const LANGUAGES = [
-  ["auto", "Automatica"],
-  ["it", "Italiano"],
-  ["en", "English"],
-  ["es", "Español"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-].map(([value, label]) => ({ value: value as Settings["stt"]["language"], label: label! }));
+const LANGUAGE_NAMES = { it: "Italiano", en: "English", es: "Español", fr: "Français", de: "Deutsch" } as const;
 
 export function SettingsTab({ theme }: { theme: PluginTheme }) {
+  const strings = useStrings();
   const get = useRpc(getSettingsRpc);
   const settings = useQuery({ queryKey: ["meeting-recorder", "settings"], queryFn: () => get({}), staleTime: Infinity });
   if (settings.error) return <Notice theme={theme} tone="danger" text={settings.error.message} />;
-  if (!settings.data) return <Label theme={theme} muted>Caricamento…</Label>;
+  if (!settings.data) return <Label theme={theme} muted>{strings.settings.loading}</Label>;
   return <Form theme={theme} initial={settings.data} />;
 }
 
 function Form({ theme, initial }: { theme: PluginTheme; initial: SettingsView }) {
+  const strings = useStrings();
+  const s = strings.settings;
+  const languages = [
+    { value: "auto" as const, label: s.automatic },
+    ...(["it", "en", "es", "fr", "de"] as const).map((value) => ({ value, label: LANGUAGE_NAMES[value] })),
+  ];
   const [draft, setDraft] = useState<Settings>(initial.settings);
   const [secrets, setSecrets] = useState<Partial<Record<SecretName, string | null>>>({});
   // Inputs keep their own text: bumping the key reloads them after a save.
@@ -68,27 +68,27 @@ function Form({ theme, initial }: { theme: PluginTheme; initial: SettingsView })
   const modelOptions = [
     {
       value: PASEO_DEFAULT_MODEL,
-      label: `Usa default di Paseo${models.data?.paseoDefault ? ` (${models.data.paseoDefault})` : ""}`,
+      label: `${s.paseoDefault}${models.data?.paseoDefault ? ` (${models.data.paseoDefault})` : ""}`,
     },
     ...(models.data?.models ?? []).map((m) => ({ value: m.id, label: m.id })),
   ];
-  if (!modelOptions.some((o) => o.value === stt.model)) modelOptions.push({ value: stt.model, label: `${stt.model} (non trovato)` });
+  if (!modelOptions.some((o) => o.value === stt.model)) modelOptions.push({ value: stt.model, label: `${stt.model} (${s.notFound})` });
 
   const secret = (name: SecretName, label: string) => (
     <>
       <SettingsInput
         key={`${name}-${generation}`}
         label={label}
-        hint={saved.secrets[name] ? "Salvata nel Portachiavi. Scrivi per sostituirla." : "Salvata nel Portachiavi di macOS."}
+        hint={saved.secrets[name] ? s.savedSecret : s.secret}
         placeholder={saved.secrets[name] ? "••••••••" : ""}
         secureTextEntry
-        onChangeText={(text) => setSecrets((s) => ({ ...s, [name]: text || undefined }))}
+        onChangeText={(text) => setSecrets((current) => ({ ...current, [name]: text || undefined }))}
       />
       {saved.secrets[name] ? (
         <SettingsAction
-          label={`Rimuovi ${label}`}
-          actionLabel={secrets[name] === null ? "Verrà rimossa al salvataggio" : "Rimuovi"}
-          onPress={() => setSecrets((s) => ({ ...s, [name]: null }))}
+          label={s.removeLabel(label)}
+          actionLabel={secrets[name] === null ? s.willRemove : s.remove}
+          onPress={() => setSecrets((current) => ({ ...current, [name]: null }))}
         />
       ) : null}
     </>
@@ -107,9 +107,9 @@ function Form({ theme, initial }: { theme: PluginTheme; initial: SettingsView })
 
   const testButton = (destination: Destination) => (
     <SettingsAction
-      label="Verifica la destinazione"
-      actionLabel="Testa esportazione"
-      hint={testMutation.variables === destination && testMutation.data ? testMutation.data.detail : "Salva le impostazioni e prova."}
+      label={s.testLabel}
+      actionLabel={s.test}
+      hint={testMutation.variables === destination && testMutation.data ? testMutation.data.detail : s.testHint}
       error={testMutation.variables === destination && testMutation.data?.ok === false ? testMutation.data.detail : null}
       disabled={testMutation.isPending}
       onPress={() => testMutation.mutate(destination)}
@@ -118,105 +118,119 @@ function Form({ theme, initial }: { theme: PluginTheme; initial: SettingsView })
 
   return (
     <View style={{ gap: 16 }}>
-      <SettingsSection title="Motore trascrizione (STT)">
+      <SettingsSection title={s.language}>
         <SettingsCard>
           <SettingsSelect
-            label="Modello"
-            hint={models.data ? `Modelli in ${models.data.modelsDir}` : undefined}
-            error={models.error?.message ?? (models.data && !models.data.models.length ? "Nessun modello scaricato in Paseo" : null)}
+            label={s.interfaceLanguage}
+            value={draft.ui.language}
+            options={[
+              { value: "it", label: "Italiano" },
+              { value: "en", label: "English" },
+            ]}
+            onValueChange={(language) => setDraft((d) => ({ ...d, ui: { language } }))}
+          />
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection title={s.stt}>
+        <SettingsCard>
+          <SettingsSelect
+            label={s.model}
+            hint={models.data ? s.modelsIn(models.data.modelsDir) : undefined}
+            error={models.error?.message ?? (models.data && !models.data.models.length ? s.noModels : null)}
             value={stt.model}
             options={modelOptions}
             onValueChange={(model) => setStt({ model })}
           />
           <SettingsSwitch
-            label="Riconoscimento parlanti (Diarization)"
-            hint="Richiede due modelli che Paseo non include."
+            label={s.diarization}
+            hint={s.diarizationHint}
             value={stt.diarization}
             onValueChange={(diarization) => setStt({ diarization })}
           />
           <SettingsSwitch
-            label="Autorizza il download dei modelli"
-            hint="Circa 45 MB, una sola volta, da github.com/k2-fsa/sherpa-onnx. Senza, i partecipanti remoti non vengono distinti."
+            label={s.download}
+            hint={s.downloadHint}
             value={stt.allowModelDownload}
             onValueChange={(allowModelDownload) => setStt({ allowModelDownload })}
           />
           <SettingsSelect
-            label="Lingua"
-            hint="I modelli Parakeet rilevano la lingua da soli; la scelta vale per Whisper."
+            label={s.spokenLanguage}
+            hint={s.spokenLanguageHint}
             value={stt.language}
-            options={LANGUAGES}
+            options={languages}
             onValueChange={(language) => setStt({ language })}
           />
           <SettingsSwitch
-            label="Conserva l'audio"
-            hint="Se disattivo, il WAV viene eliminato dopo la trascrizione."
+            label={s.keepAudio}
+            hint={s.keepAudioHint}
             value={stt.keepAudio}
             onValueChange={(keepAudio) => setStt({ keepAudio })}
           />
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="Motore riassunto (LLM)">
+      <SettingsSection title={s.llm}>
         <SettingsCard>
           <SettingsSelect
             label="Provider"
             value={llm.provider}
             options={[
               { value: "paseo", label: "Paseo Default Agent" },
-              { value: "ollama", label: "Ollama (Locale)" },
-              { value: "openai", label: "OpenAI / API Compatibile" },
+              { value: "ollama", label: s.ollama },
+              { value: "openai", label: s.openai },
             ]}
             onValueChange={(provider) => setLlm({ provider })}
           />
           {llm.provider === "paseo" &&
-            text("Provider/modello", llm.paseoProvider, (paseoProvider) => setLlm({ paseoProvider }), "claude/<modello>", "Vuoto: scelta automatica.")}
-          {llm.provider === "ollama" && text("Endpoint Ollama", llm.ollamaUrl, (ollamaUrl) => setLlm({ ollamaUrl }))}
-          {llm.provider === "ollama" && text("Modello Ollama", llm.ollamaModel, (ollamaModel) => setLlm({ ollamaModel }), "llama3.2")}
-          {llm.provider === "openai" && text("Endpoint API", llm.openaiUrl, (openaiUrl) => setLlm({ openaiUrl }))}
-          {llm.provider === "openai" && text("Modello API", llm.openaiModel, (openaiModel) => setLlm({ openaiModel }), "gpt-4o-mini")}
+            text(s.providerModel, llm.paseoProvider, (paseoProvider) => setLlm({ paseoProvider }), "claude/<modello>", s.providerModelHint)}
+          {llm.provider === "ollama" && text(s.ollamaUrl, llm.ollamaUrl, (ollamaUrl) => setLlm({ ollamaUrl }))}
+          {llm.provider === "ollama" && text(s.ollamaModel, llm.ollamaModel, (ollamaModel) => setLlm({ ollamaModel }), "llama3.2")}
+          {llm.provider === "openai" && text(s.apiUrl, llm.openaiUrl, (openaiUrl) => setLlm({ openaiUrl }))}
+          {llm.provider === "openai" && text(s.apiModel, llm.openaiModel, (openaiModel) => setLlm({ openaiModel }), "gpt-4o-mini")}
           {llm.provider === "openai" && secret("openaiApiKey", "API Key")}
-          {text("Stile del riassunto", llm.stylePrompt, (stylePrompt) => setLlm({ stylePrompt }), "Es. molto conciso, tono formale")}
+          {text(s.style, llm.stylePrompt, (stylePrompt) => setLlm({ stylePrompt }), s.stylePlaceholder)}
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="Output ed esportazione automatica">
+      <SettingsSection title={s.output}>
         <SettingsCard>
           <SettingsSwitch
-            label="Includi trascrizione completa nell'output/esportazione"
+            label={s.includeTranscript}
             value={output.includeTranscriptInExport}
             onValueChange={(includeTranscriptInExport) => setOutput({ includeTranscriptInExport })}
           />
           <SettingsSelect
-            label="Posizione della trascrizione"
+            label={s.placement}
             value={output.transcriptPlacement}
             options={[
-              { value: "inline", label: "In fondo al documento" },
-              { value: "separate", label: "Documento separato" },
+              { value: "inline", label: s.inline },
+              { value: "separate", label: s.separate },
             ]}
             onValueChange={(transcriptPlacement) => setOutput({ transcriptPlacement })}
           />
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="Cartella locale / Obsidian">
+      <SettingsSection title={s.folder}>
         <SettingsCard>
-          <SettingsSwitch label="Salva automaticamente il .md" value={output.folder.enabled} onValueChange={(enabled) => setOutput({ folder: { ...output.folder, enabled } })} />
-          {text("Percorso", output.folder.path, (path) => setOutput({ folder: { ...output.folder, path } }), "~/Documents/Vault/Meetings")}
+          <SettingsSwitch label={s.saveMd} value={output.folder.enabled} onValueChange={(enabled) => setOutput({ folder: { ...output.folder, enabled } })} />
+          {text(s.path, output.folder.path, (path) => setOutput({ folder: { ...output.folder, path } }), "~/Documents/Vault/Meetings")}
           {testButton("folder")}
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title="Apple Note">
+      <SettingsSection title={s.notes}>
         <SettingsCard>
-          <SettingsSwitch label="Crea automaticamente una nota" value={output.appleNotes.enabled} onValueChange={(enabled) => setOutput({ appleNotes: { ...output.appleNotes, enabled } })} />
-          {text("Cartella in Note", output.appleNotes.folder, (folder) => setOutput({ appleNotes: { ...output.appleNotes, folder } }), "Riunioni")}
+          <SettingsSwitch label={s.createNote} value={output.appleNotes.enabled} onValueChange={(enabled) => setOutput({ appleNotes: { ...output.appleNotes, enabled } })} />
+          {text(s.notesFolder, output.appleNotes.folder, (folder) => setOutput({ appleNotes: { ...output.appleNotes, folder } }), "Riunioni")}
           {testButton("appleNotes")}
         </SettingsCard>
       </SettingsSection>
 
       <SettingsSection title="Notion">
         <SettingsCard>
-          <SettingsSwitch label="Crea automaticamente una pagina" value={output.notion.enabled} onValueChange={(enabled) => setOutput({ notion: { ...output.notion, enabled } })} />
+          <SettingsSwitch label={s.createPage} value={output.notion.enabled} onValueChange={(enabled) => setOutput({ notion: { ...output.notion, enabled } })} />
           {secret("notionToken", "Integration Token")}
           {text("Database ID", output.notion.databaseId, (databaseId) => setOutput({ notion: { ...output.notion, databaseId } }))}
           {testButton("notion")}
@@ -225,7 +239,7 @@ function Form({ theme, initial }: { theme: PluginTheme; initial: SettingsView })
 
       <SettingsSection title="Webhook">
         <SettingsCard>
-          <SettingsSwitch label="Invia un POST JSON" value={output.webhook.enabled} onValueChange={(enabled) => setOutput({ webhook: { ...output.webhook, enabled } })} />
+          <SettingsSwitch label={s.sendPost} value={output.webhook.enabled} onValueChange={(enabled) => setOutput({ webhook: { ...output.webhook, enabled } })} />
           {text("URL", output.webhook.url, (url) => setOutput({ webhook: { ...output.webhook, url } }), "https://…")}
           {testButton("webhook")}
         </SettingsCard>
@@ -234,9 +248,9 @@ function Form({ theme, initial }: { theme: PluginTheme; initial: SettingsView })
       {saveMutation.error || testMutation.error ? (
         <Notice theme={theme} tone="danger" text={(saveMutation.error ?? testMutation.error)!.message} />
       ) : null}
-      {saveMutation.isSuccess ? <Notice theme={theme} tone="success" text="Impostazioni salvate" /> : null}
+      {saveMutation.isSuccess ? <Notice theme={theme} tone="success" text={s.saved} /> : null}
       <Row>
-        <Button theme={theme} tone="primary" label="Salva impostazioni" disabled={saveMutation.isPending} onPress={() => saveMutation.mutate()} />
+        <Button theme={theme} tone="primary" label={s.save} disabled={saveMutation.isPending} onPress={() => saveMutation.mutate()} />
       </Row>
     </View>
   );

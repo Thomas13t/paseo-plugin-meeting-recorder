@@ -1,4 +1,5 @@
 import type { Meeting, Segment, Summary } from "../shared/meeting";
+import { t } from "./language";
 
 export function formatTimestamp(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
@@ -41,8 +42,15 @@ export function speakers(meeting: Pick<Meeting, "segments">): string[] {
   );
 }
 
+/** The user's names, with default labels in the plugin language for everyone else. */
+export function namesFor(meeting: Pick<Meeting, "segments" | "speakerNames">): Record<string, string> {
+  return Object.fromEntries(
+    speakers(meeting).map((id) => [id, meeting.speakerNames[id] || t().speaker(id)]),
+  );
+}
+
 export const participants = (meeting: Pick<Meeting, "segments" | "speakerNames">) =>
-  speakers(meeting).map((speaker) => displayName(speaker, meeting.speakerNames));
+  speakers(meeting).map((speaker) => displayName(speaker, namesFor(meeting)));
 
 export function transcriptLines(segments: Segment[], names: Record<string, string>): string {
   return segments
@@ -51,7 +59,7 @@ export function transcriptLines(segments: Segment[], names: Record<string, strin
 }
 
 export function meetingTitle(meeting: Pick<Meeting, "summary" | "startedAt">): string {
-  return meeting.summary?.title || `Riunione del ${formatDate(meeting.startedAt)}`;
+  return meeting.summary?.title || t().document.meetingOn(formatDate(meeting.startedAt));
 }
 
 export function formatDate(iso: string): string {
@@ -77,35 +85,36 @@ export function summarySections(summary: Summary, names: Record<string, string>)
   const named = (text: string) => applyNames(text, names);
   const list = (items: string[], empty: string) => (items.length ? items.map(named) : [empty]);
   return [
-    { heading: "Executive Summary", kind: "paragraph", items: [named(summary.executiveSummary)] },
-    { heading: "Punti Chiave Discussi", kind: "bullets", items: list(summary.keyPoints, "Nessuno") },
-    { heading: "Decisioni Prese", kind: "bullets", items: list(summary.decisions, "Nessuna decisione esplicita") },
+    { heading: t().document.executive, kind: "paragraph", items: [named(summary.executiveSummary)] },
+    { heading: t().document.keyPoints, kind: "bullets", items: list(summary.keyPoints, t().document.none) },
+    { heading: t().document.decisions, kind: "bullets", items: list(summary.decisions, t().document.noDecisions) },
     summary.actionItems.length
       ? {
-          heading: "Action Items & Next Steps",
+          heading: t().document.actions,
           kind: "tasks",
           items: summary.actionItems.map((item) => `[${displayName(item.owner, names)}] ${named(item.task)}`),
         }
-      : { heading: "Action Items & Next Steps", kind: "bullets", items: ["Nessuna attività assegnata"] },
+      : { heading: t().document.actions, kind: "bullets", items: [t().document.noActions] },
   ];
 }
 
 export function headerLines(meeting: Meeting): string[] {
   return [
-    `**Data:** ${formatDate(meeting.startedAt)}`,
-    `**Durata:** ${formatDuration(meeting.durationSeconds)}`,
-    `**Partecipanti:** ${participants(meeting).join(", ") || "nessuno rilevato"}`,
+    `**${t().document.date}:** ${formatDate(meeting.startedAt)}`,
+    `**${t().document.duration}:** ${formatDuration(meeting.durationSeconds)}`,
+    `**${t().document.participants}:** ${participants(meeting).join(", ") || t().document.noParticipants}`,
   ];
 }
 
 /** Title, metadata and structured summary: the primary output. */
 export function summaryMarkdown(meeting: Meeting): string {
-  const parts = [`# ${applyNames(meetingTitle(meeting), meeting.speakerNames)}`, headerLines(meeting).join("  \n")];
+  const names = namesFor(meeting);
+  const parts = [`# ${applyNames(meetingTitle(meeting), names)}`, headerLines(meeting).join("  \n")];
   if (!meeting.summary) {
-    parts.push("_Riassunto non disponibile._");
+    parts.push(`_${t().document.noSummary}_`);
     return parts.join("\n\n");
   }
-  for (const section of summarySections(meeting.summary, meeting.speakerNames)) {
+  for (const section of summarySections(meeting.summary, names)) {
     const prefix = section.kind === "tasks" ? "- [ ] " : section.kind === "bullets" ? "- " : "";
     parts.push(`## ${section.heading}`, section.items.map((item) => prefix + item).join("\n"));
   }
@@ -113,21 +122,21 @@ export function summaryMarkdown(meeting: Meeting): string {
 }
 
 export function collapsedTranscript(meeting: Meeting): string {
-  const lines = transcriptLines(meeting.segments, meeting.speakerNames).replaceAll("<", "&lt;");
-  return `<details><summary>Trascrizione completa</summary>\n\n${lines.split("\n").join("  \n")}\n\n</details>`;
+  const lines = transcriptLines(meeting.segments, namesFor(meeting)).replaceAll("<", "&lt;");
+  return `<details><summary>${t().document.fullTranscript}</summary>\n\n${lines.split("\n").join("  \n")}\n\n</details>`;
 }
 
 /** The master file always holds the summary first and the full transcript last. */
 export function masterMarkdown(meeting: Meeting): string {
-  const transcript = transcriptLines(meeting.segments, meeting.speakerNames);
-  return `${summaryMarkdown(meeting)}\n\n## Trascrizione completa\n\n${transcript.split("\n").join("  \n") || "_Nessun parlato rilevato._"}\n`;
+  const transcript = transcriptLines(meeting.segments, namesFor(meeting));
+  return `${summaryMarkdown(meeting)}\n\n## ${t().document.fullTranscript}\n\n${transcript.split("\n").join("  \n") || `_${t().document.noSpeech}_`}\n`;
 }
 
 export function frontmatter(meeting: Meeting): string {
   const list = participants(meeting).map((name) => `  - ${JSON.stringify(name)}`);
   return [
     "---",
-    `title: ${JSON.stringify(applyNames(meetingTitle(meeting), meeting.speakerNames))}`,
+    `title: ${JSON.stringify(applyNames(meetingTitle(meeting), namesFor(meeting)))}`,
     `date: ${meeting.startedAt}`,
     `duration: ${JSON.stringify(formatDuration(meeting.durationSeconds))}`,
     list.length ? `participants:\n${list.join("\n")}` : "participants: []",

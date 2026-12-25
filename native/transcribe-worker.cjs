@@ -224,20 +224,20 @@ function main() {
     mic.push(left);
     system.push(right);
     done += count;
-    emit({ type: "progress", progress: (done / frames) * 0.5, detail: "Trascrizione del microfono" });
+    emit({ type: "progress", progress: (done / frames) * 0.5, detail: "mic" });
   }
   fs.closeSync(fd);
   mic.end();
   system.end();
 
-  emit({ type: "progress", progress: 0.55, detail: "Riconoscimento dei parlanti" });
+  emit({ type: "progress", progress: 0.55, detail: "speakers" });
   const pieces = diarize(speech);
   const labels = new Map();
   pieces.sort((a, b) => a.start - b.start);
   pieces.forEach((piece, index) => {
     if (!labels.has(piece.speaker)) labels.set(piece.speaker, `Partecipante ${labels.size + 1}`);
     add("system", job.diarization ? labels.get(piece.speaker) : "Partecipante 1", piece.start, piece.samples);
-    emit({ type: "progress", progress: 0.6 + (0.4 * (index + 1)) / pieces.length, detail: "Trascrizione dei partecipanti" });
+    emit({ type: "progress", progress: 0.6 + (0.4 * (index + 1)) / pieces.length, detail: "remote" });
   });
 
   segments.sort((a, b) => a.start - b.start);

@@ -1,5 +1,6 @@
 import type { Meeting } from "../../shared/meeting";
-import { applyNames, meetingTitle, participants, summarySections, headerLines, transcriptLines } from "../render";
+import { applyNames, meetingTitle, participants, summarySections, headerLines, transcriptLines, namesFor } from "../render";
+import { t } from "../language";
 import { readSecret } from "../settings";
 import type { ExportOptions } from "./types";
 
@@ -22,7 +23,7 @@ const block = (type: string, text: string, extra: object = {}) => ({
 export function summaryBlocks(meeting: Meeting) {
   const blocks = headerLines(meeting).map((line) => block("paragraph", line.replace(/\*\*/g, "")));
   if (!meeting.summary) return blocks;
-  for (const section of summarySections(meeting.summary, meeting.speakerNames)) {
+  for (const section of summarySections(meeting.summary, namesFor(meeting))) {
     blocks.push(block("heading_2", section.heading));
     for (const item of section.items) {
       if (section.kind === "tasks") blocks.push(block("to_do", item, { checked: false }));
@@ -39,7 +40,7 @@ export function pageProperties(schema: Record<string, { type: string }>, meeting
   const title = Object.entries(schema).find(([, p]) => p.type === "title")?.[0];
   if (!title) throw new Error("The Notion database has no title property");
   const properties: Record<string, unknown> = {
-    [title]: { title: richText(applyNames(meetingTitle(meeting), meeting.speakerNames)) },
+    [title]: { title: richText(applyNames(meetingTitle(meeting), namesFor(meeting))) },
   };
   const date = find("date", /date|data|quando/i) ?? Object.entries(schema).find(([, p]) => p.type === "date")?.[0];
   if (date) properties[date] = { date: { start: meeting.startedAt } };
@@ -93,7 +94,7 @@ export async function notionCredentials(databaseId: string) {
 export async function checkNotion(databaseId: string): Promise<string> {
   const { token, id } = await notionCredentials(databaseId);
   const database = await notion("GET", `/databases/${id}`, token);
-  return `Database raggiungibile: ${database.title?.[0]?.plain_text ?? id}`;
+  return t().export.database(database.title?.[0]?.plain_text ?? id);
 }
 
 export async function exportToNotion(meeting: Meeting, options: ExportOptions): Promise<string> {
@@ -105,19 +106,19 @@ export async function exportToNotion(meeting: Meeting, options: ExportOptions): 
   });
   await appendAll(page.id, token, summaryBlocks(meeting));
   if (options.includeTranscript) {
-    const lines = transcriptLines(meeting.segments, meeting.speakerNames)
+    const lines = transcriptLines(meeting.segments, namesFor(meeting))
       .split("\n")
       .map((line) => block("paragraph", line));
     let target: string;
     if (options.output.transcriptPlacement === "separate") {
       const child = await notion("POST", "/pages", token, {
         parent: { page_id: page.id },
-        properties: { title: { title: richText("Trascrizione completa") } },
+        properties: { title: { title: richText(t().document.fullTranscript) } },
       });
       target = child.id;
     } else {
       const toggle = await notion("PATCH", `/blocks/${page.id}/children`, token, {
-        children: [block("toggle", "Trascrizione completa")],
+        children: [block("toggle", t().document.fullTranscript)],
       });
       target = toggle.results[0].id;
     }

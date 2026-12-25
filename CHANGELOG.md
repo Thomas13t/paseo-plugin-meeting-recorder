@@ -2,6 +2,17 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il versionamento è [semver](https://semver.org/lang/it/).
 
+## [Unreleased]
+
+### Aggiunto
+
+- Lingua del plugin: inglese (predefinita) o italiano.
+- Pausa/riprendi e stop, nel pannello e nella barra dei menu.
+
+### Modificato
+
+- Indicatore nella barra dei menu in un solo colore, senza rosso.
+
 ## [1.0.1] - 2026-12-25
 
 ### Modificato

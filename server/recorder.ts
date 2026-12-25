@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 import { spawnProcess, terminateProcess } from "@getpaseo/plugin/server";
 
 interface CaptureEvent {
-  event: "ready" | "level" | "stopped" | "error" | "warning" | "permissions";
+  event: "paused" | "resumed" | "ready" | "level" | "stopped" | "error" | "warning" | "permissions";
   message?: string;
   mic?: number;
   system?: number;
@@ -15,17 +15,22 @@ interface CaptureEvent {
 export interface Capture {
   readonly levels: { seconds: number; mic: number; system: number };
   readonly warnings: string[];
+  /** As last confirmed by the capture process, which the menu bar can also change. */
+  readonly paused: boolean;
+  setPaused(paused: boolean): Promise<void>;
   /** Resolves when the capture process has ended, for any reason. */
   readonly done: Promise<{ seconds: number; error: string | null }>;
   stop(): Promise<{ seconds: number; error: string | null }>;
 }
 
-export async function startCapture(binary: string, output: string): Promise<Capture> {
-  const child = spawnProcess(binary, ["record", "--output", output], { stdio: "pipe" }) as ChildProcessWithoutNullStreams;
+export async function startCapture(binary: string, output: string, language: string): Promise<Capture> {
+  const child = spawnProcess(binary, ["record", "--output", output, "--language", language], { stdio: "pipe" }) as ChildProcessWithoutNullStreams;
   const levels = { seconds: 0, mic: 0, system: 0 };
   const warnings: string[] = [];
   let failure: string | null = null;
   let stopped = false;
+  let paused = false;
+  let onPausedChange: () => void = () => {};
   let stderr = "";
   let onReady: () => void = () => {};
   const ready = new Promise<void>((resolve) => {
@@ -48,6 +53,12 @@ export async function startCapture(binary: string, output: string): Promise<Capt
       levels.mic = event.mic ?? 0;
       levels.system = event.system ?? 0;
       levels.seconds = event.seconds ?? levels.seconds;
+    }
+    if (event.event === "paused" || event.event === "resumed") {
+      paused = event.event === "paused";
+      levels.seconds = event.seconds ?? levels.seconds;
+      if (paused) levels.mic = levels.system = 0;
+      onPausedChange();
     }
     if (event.event === "warning" && event.message) warnings.push(event.message);
     if (event.event === "error") failure = event.message ?? "Audio capture failed";
@@ -81,6 +92,18 @@ export async function startCapture(binary: string, output: string): Promise<Capt
     levels,
     warnings,
     done,
+    get paused() {
+      return paused;
+    },
+    async setPaused(value) {
+      if (value === paused) return;
+      const confirmed = new Promise<void>((resolve) => {
+        onPausedChange = resolve;
+      });
+      child.stdin.write(value ? "pause\n" : "resume\n");
+      await Promise.race([confirmed, done, new Promise((resolve) => setTimeout(resolve, 3000).unref())]);
+      if (paused !== value) throw new Error("The recorder did not respond");
+    },
     async stop() {
       child.stdin.write("stop\n");
       const killer = setTimeout(() => void terminateProcess(child, "SIGTERM"), 15_000);

@@ -2,12 +2,19 @@ import { execFile } from "node:child_process";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type SecretName, type Settings, SettingsSchema } from "../shared/settings";
+import { setLanguage } from "./language";
 import { dataDir } from "./paths";
 
 const KEYCHAIN_SERVICE = "paseo-plugin-meeting-recorder";
 const settingsFile = () => join(dataDir(), "settings.json");
 
 export async function readSettings(): Promise<Settings> {
+  const settings = await loadSettings();
+  setLanguage(settings.ui.language);
+  return settings;
+}
+
+async function loadSettings(): Promise<Settings> {
   let raw: string;
   try {
     raw = await readFile(settingsFile(), "utf8");
@@ -24,6 +31,7 @@ export async function writeSettings(settings: Settings): Promise<Settings> {
   const temporary = `${settingsFile()}.tmp`;
   await writeFile(temporary, JSON.stringify(parsed, null, 2), { mode: 0o600 });
   await rename(temporary, settingsFile());
+  setLanguage(parsed.ui.language);
   return parsed;
 }
 

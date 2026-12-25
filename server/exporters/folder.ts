@@ -1,8 +1,9 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Meeting } from "../../shared/meeting";
+import { t } from "../language";
 import { expandPath } from "../paths";
-import { collapsedTranscript, frontmatter, meetingTitle, slugify, summaryMarkdown, transcriptLines } from "../render";
+import { collapsedTranscript, frontmatter, meetingTitle, slugify, summaryMarkdown, transcriptLines, namesFor } from "../render";
 import type { ExportOptions } from "./types";
 
 export async function exportToFolder(meeting: Meeting, options: ExportOptions): Promise<string> {
@@ -16,7 +17,7 @@ export async function exportToFolder(meeting: Meeting, options: ExportOptions): 
   let body = summaryMarkdown(meeting);
   if (options.includeTranscript) {
     body += separate
-      ? `\n\n[Trascrizione completa](<${base}-transcript.md>)`
+      ? `\n\n[${t().document.fullTranscript}](<${base}-transcript.md>)`
       : `\n\n${collapsedTranscript(meeting)}`;
   }
   // A changed title changes the file name: remove the files this meeting exported before.
@@ -30,10 +31,10 @@ export async function exportToFolder(meeting: Meeting, options: ExportOptions): 
   const target = join(directory, `${base}.md`);
   await writeFile(target, `${header}\n\n${body}\n`);
   if (separate) {
-    const transcript = transcriptLines(meeting.segments, meeting.speakerNames).split("\n").join("  \n");
+    const transcript = transcriptLines(meeting.segments, namesFor(meeting)).split("\n").join("  \n");
     await writeFile(
       join(directory, `${base}-transcript.md`),
-      `---\n${marker}\ntags:\n  - meeting\n---\n\n# Trascrizione\n\n${transcript}\n`,
+      `---\n${marker}\ntags:\n  - meeting\n---\n\n# ${t().document.transcript}\n\n${transcript}\n`,
     );
   }
   return target;

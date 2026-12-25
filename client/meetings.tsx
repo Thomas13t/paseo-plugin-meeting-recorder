@@ -17,7 +17,7 @@ import {
   retranscribeRpc,
   type Status,
 } from "../shared/rpc";
-import { Button, clock, fontSize, Label, Notice, Row } from "./kit";
+import { Button, clock, fontSize, Label, Notice, Row, useStrings } from "./kit";
 
 const inputStyle = (theme: PluginTheme) => ({
   color: theme.colors.foreground,
@@ -29,14 +29,6 @@ const inputStyle = (theme: PluginTheme) => ({
   paddingVertical: 8,
 });
 
-const STAGE_LABEL: Record<string, string> = {
-  recording: "in registrazione",
-  transcribing: "trascrizione in corso",
-  summarizing: "riassunto in corso",
-  exporting: "esportazione in corso",
-  error: "da riprovare",
-};
-
 interface Props {
   theme: PluginTheme;
   status: Status | undefined;
@@ -47,6 +39,7 @@ interface Props {
 }
 
 export function MeetingsTab({ theme, status, openId, setOpenId, navigation, workspaceId }: Props) {
+  const strings = useStrings();
   const [query, setQuery] = useState("");
   const list = useRpc(listMeetingsRpc);
   const meetings = useQuery({
@@ -70,8 +63,8 @@ export function MeetingsTab({ theme, status, openId, setOpenId, navigation, work
   return (
     <View style={{ gap: 10 }}>
       <TextInput
-        accessibilityLabel="Cerca nelle riunioni"
-        placeholder="Cerca per titolo, persona, argomento…"
+        accessibilityLabel={strings.list.search}
+        placeholder={strings.list.searchHint}
         placeholderTextColor={theme.colors.foregroundMuted}
         defaultValue={query}
         onChangeText={setQuery}
@@ -80,14 +73,14 @@ export function MeetingsTab({ theme, status, openId, setOpenId, navigation, work
       {meetings.error ? <Notice theme={theme} tone="danger" text={meetings.error.message} /> : null}
       {meetings.data && !meetings.data.meetings.length ? (
         <Label theme={theme} muted>
-          {query ? "Nessuna riunione trovata." : "Non hai ancora registrato riunioni."}
+          {query ? strings.list.noMatch : strings.list.empty}
         </Label>
       ) : null}
       {meetings.data?.meetings.map((meeting) => (
         <Pressable
           key={meeting.id}
           accessibilityRole="button"
-          accessibilityLabel={`Apri ${meeting.title}`}
+          accessibilityLabel={strings.list.open(meeting.title)}
           onPress={() => setOpenId(meeting.id)}
           style={{ gap: 4, padding: 12, borderRadius: 8, backgroundColor: theme.colors.surface1 }}
         >
@@ -95,7 +88,7 @@ export function MeetingsTab({ theme, status, openId, setOpenId, navigation, work
             {meeting.title}
           </Label>
           <Label theme={theme} muted size="sm">
-            {[new Date(meeting.startedAt).toLocaleString(), clock(meeting.durationSeconds), meeting.participants.join(", "), STAGE_LABEL[meeting.stage]]
+            {[new Date(meeting.startedAt).toLocaleString(), clock(meeting.durationSeconds), meeting.participants.join(", "), strings.list.badges[meeting.stage]]
               .filter(Boolean)
               .join(" · ")}
           </Label>
@@ -113,6 +106,7 @@ export function MeetingsTab({ theme, status, openId, setOpenId, navigation, work
 type DetailProps = Pick<Props, "theme" | "status" | "navigation" | "workspaceId"> & { id: string; back(): void };
 
 function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProps) {
+  const strings = useStrings();
   const get = useRpc(getMeetingRpc);
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -137,7 +131,7 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
     mutationFn: () => openConversation({ id, workspaceId }),
     onSuccess: ({ agentId }) => {
       if (navigation) navigation.openAgent({ agentId });
-      else toast.show("Conversazione creata: la trovi nella barra laterale");
+      else toast.show(strings.detail.created);
     },
   });
   const regenerate = useRpc(regenerateSummaryRpc);
@@ -162,12 +156,12 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
   return (
     <View style={{ gap: 14 }}>
       <Row>
-        <Button theme={theme} label="← Riunioni" onPress={back} />
+        <Button theme={theme} label={strings.detail.back} onPress={back} />
         {data ? (
           <Button
             theme={theme}
             tone="primary"
-            label={conversationMutation.isPending ? "Apro la conversazione…" : "💬 Lavora con un agente"}
+            label={conversationMutation.isPending ? strings.detail.opening : strings.detail.work}
             disabled={conversationMutation.isPending || !!job}
             onPress={() => conversationMutation.mutate()}
           />
@@ -175,29 +169,29 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
         {data ? (
           <Button
             theme={theme}
-            label="Copia"
+            label={strings.detail.copy}
             onPress={() => {
               void copyText(showTranscript ? data.transcript : data.summaryMarkdown)
-                .then(() => toast.show("Copiato negli appunti"))
+                .then(() => toast.show(strings.detail.copied))
                 .catch((e: Error) => toast.error(e.message));
             }}
           />
         ) : null}
       </Row>
       {error ? <Notice theme={theme} tone="danger" text={error.message} /> : null}
-      {job ? <Notice theme={theme} tone="warning" text={`${job.detail}…`} /> : null}
+      {job ? <Notice theme={theme} tone="warning" text={`${strings.progress[job.detail] ?? job.detail}…`} /> : null}
       {data?.meeting.error ? <Notice theme={theme} tone="danger" text={data.meeting.error} /> : null}
       {data?.meeting.warnings.map((warning) => <Notice key={warning} theme={theme} tone="warning" text={warning} />)}
 
       {data ? (
         <>
           <Row>
-            <Button theme={theme} label="Riassunto" selected={!showTranscript} onPress={() => setShowTranscript(false)} />
-            <Button theme={theme} label="Mostra Trascrizione" selected={showTranscript} onPress={() => setShowTranscript(true)} />
+            <Button theme={theme} label={strings.detail.summary} selected={!showTranscript} onPress={() => setShowTranscript(false)} />
+            <Button theme={theme} label={strings.detail.transcript} selected={showTranscript} onPress={() => setShowTranscript(true)} />
           </Row>
           {showTranscript ? (
             <Text selectable style={{ color: theme.colors.foreground, fontSize: fontSize(theme, "base"), lineHeight: fontSize(theme, "base") * 1.6 }}>
-              {data.transcript || "Nessuna trascrizione."}
+              {data.transcript || strings.detail.noTranscript}
             </Text>
           ) : (
             <Markdown>{data.summaryMarkdown}</Markdown>
@@ -209,14 +203,14 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
             <Row>
               <Button
                 theme={theme}
-                label="Rigenera riassunto"
+                label={strings.detail.regenerate}
                 disabled={!!job || !data.meeting.segments.length || regenerateMutation.isPending}
                 onPress={() => regenerateMutation.mutate()}
               />
-              <Button theme={theme} tone="primary" label="Esporta ora" disabled={!!job || exportMutation.isPending} onPress={() => exportMutation.mutate()} />
-              <Switch accessibilityLabel="Includi trascrizione" value={includeTranscript} onValueChange={setInclude} />
+              <Button theme={theme} tone="primary" label={strings.detail.export} disabled={!!job || exportMutation.isPending} onPress={() => exportMutation.mutate()} />
+              <Switch accessibilityLabel={strings.detail.include} value={includeTranscript} onValueChange={setInclude} />
               <Label theme={theme} muted>
-                Includi trascrizione
+                {strings.detail.include}
               </Label>
             </Row>
             {(exportMutation.data?.results ?? data.meeting.exports).map((result) => (
@@ -224,16 +218,16 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
             ))}
             <Row>
               {data.meeting.audioFile ? (
-                <Button theme={theme} label="Ritrascrivi audio" disabled={!!job} onPress={() => retranscribeMutation.mutate()} />
+                <Button theme={theme} label={strings.detail.retranscribe} disabled={!!job} onPress={() => retranscribeMutation.mutate()} />
               ) : null}
               <Button
                 theme={theme}
                 tone={confirmDelete ? "danger" : "secondary"}
-                label={confirmDelete ? "Conferma eliminazione" : "Elimina"}
+                label={confirmDelete ? strings.detail.confirmDelete : strings.detail.delete}
                 disabled={!!job || deleteMutation.isPending}
                 onPress={() => (confirmDelete ? deleteMutation.mutate() : setConfirmDelete(true))}
               />
-              {confirmDelete ? <Button theme={theme} label="Annulla" onPress={() => setConfirmDelete(false)} /> : null}
+              {confirmDelete ? <Button theme={theme} label={strings.detail.cancel} onPress={() => setConfirmDelete(false)} /> : null}
             </Row>
           </View>
         </>
@@ -243,6 +237,7 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
 }
 
 function Speakers({ theme, view, onRenamed }: { theme: PluginTheme; view: MeetingView; onRenamed(next: MeetingView): void }) {
+  const strings = useStrings();
   const rename = useRpc(renameSpeakerRpc);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const mutation = useMutation({ mutationFn: rename, onSuccess: onRenamed });
@@ -251,26 +246,26 @@ function Speakers({ theme, view, onRenamed }: { theme: PluginTheme; view: Meetin
   return (
     <View style={{ gap: 8 }}>
       <Label theme={theme} bold>
-        Rinomina parlanti
+        {strings.detail.rename}
       </Label>
       {speakers.map((speaker) => (
         <Row key={speaker}>
           <View style={{ minWidth: 120 }}>
             <Label theme={theme} muted>
-              {speaker}
+              {strings.speaker(speaker)}
             </Label>
           </View>
           <TextInput
-            accessibilityLabel={`Nome per ${speaker}`}
+            accessibilityLabel={strings.detail.nameFor(strings.speaker(speaker))}
             defaultValue={view.meeting.speakerNames[speaker] ?? ""}
-            placeholder="Nome reale"
+            placeholder={strings.detail.realName}
             placeholderTextColor={theme.colors.foregroundMuted}
             onChangeText={(text) => setDrafts((d) => ({ ...d, [speaker]: text }))}
             style={[inputStyle(theme), { flexGrow: 1, minWidth: 140 }]}
           />
           <Button
             theme={theme}
-            label="Salva"
+            label={strings.detail.save}
             disabled={drafts[speaker] === undefined || mutation.isPending}
             onPress={() => mutation.mutate({ id: view.meeting.id, speaker, name: drafts[speaker] ?? "" })}
           />

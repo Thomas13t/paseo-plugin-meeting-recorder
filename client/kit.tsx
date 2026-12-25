@@ -1,5 +1,10 @@
 import type { PluginTheme } from "@getpaseo/plugin";
+import { createContext, useContext } from "react";
 import { Pressable, Text, View } from "react-native";
+import { STRINGS } from "../shared/i18n";
+
+export const StringsContext = createContext(STRINGS.en);
+export const useStrings = () => useContext(StringsContext);
 
 export type Tone = "primary" | "secondary" | "danger";
 

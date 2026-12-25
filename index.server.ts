@@ -8,7 +8,7 @@ import { ensureCaptureBinary } from "./server/native";
 import { audioDir, localSpeechDir } from "./server/paths";
 import { Pipeline } from "./server/pipeline";
 import { type Capture, capturePermissions, startCapture } from "./server/recorder";
-import { applyNames, meetingTitle, participants, summaryMarkdown, transcriptLines } from "./server/render";
+import { applyNames, meetingTitle, participants, summaryMarkdown, transcriptLines, namesFor } from "./server/render";
 import { readSecret, readSettings, writeSecret, writeSettings } from "./server/settings";
 import { allMeetings, createMeeting, deleteMeeting, matchMeeting, readMeeting, updateMeeting } from "./server/store";
 import { getTranscriptTool, searchMeetingsTool } from "./server/tools";
@@ -21,6 +21,7 @@ import {
   getStatusRpc,
   listAvailableModelsRpc,
   listMeetingsRpc,
+  pauseRecordingRpc,
   openConversationRpc,
   permissionsRpc,
   regenerateSummaryRpc,
@@ -41,15 +42,17 @@ interface Active {
 
 export default function contribute(server: PluginServerContext) {
   const pipeline = new Pipeline();
+  // Loads the saved language before anything is rendered.
+  void readSettings().catch((error) => console.error("Settings:", error.message));
   let active: Active | null = null;
   void pipeline.recover().catch((error) => console.error("Recovery failed:", error.message));
 
   const view = (meeting: Meeting) => ({
     meeting,
-    title: applyNames(meetingTitle(meeting), meeting.speakerNames),
+    title: applyNames(meetingTitle(meeting), namesFor(meeting)),
     participants: participants(meeting),
     summaryMarkdown: summaryMarkdown(meeting),
-    transcript: transcriptLines(meeting.segments, meeting.speakerNames),
+    transcript: transcriptLines(meeting.segments, namesFor(meeting)),
   });
 
   const settingsView = async () => ({
@@ -91,7 +94,7 @@ export default function contribute(server: PluginServerContext) {
       await updateMeeting(meeting.id, (m) => {
         m.audioFile = audioFile;
       });
-      session.capture = await startCapture(binary, audioFile);
+      session.capture = await startCapture(binary, audioFile, (await readSettings()).ui.language);
       pipeline.lastError = null;
       // If capture dies on its own, keep what was recorded and process it.
       void session.capture.done.then(async ({ error }) => {
@@ -115,6 +118,12 @@ export default function contribute(server: PluginServerContext) {
     return { id: session.id };
   });
 
+  server.handle(pauseRecordingRpc, async ({ paused }) => {
+    if (!active?.capture || active.stopping) throw new Error("No recording is running");
+    await active.capture.setPaused(paused);
+    return { paused: active?.capture?.paused ?? paused };
+  });
+
   server.handle(getStatusRpc, () => ({
     recording: active
       ? {
@@ -123,6 +132,7 @@ export default function contribute(server: PluginServerContext) {
           mic: active.capture?.levels.mic ?? 0,
           system: active.capture?.levels.system ?? 0,
           starting: !active.capture,
+          paused: active.capture?.paused ?? false,
         }
       : null,
     jobs: [...pipeline.jobs.values()],
@@ -135,7 +145,7 @@ export default function contribute(server: PluginServerContext) {
       const match = matchMeeting(meeting, query);
       if (!match) return [];
       const { id, startedAt, durationSeconds, stage } = meeting;
-      const title = applyNames(meetingTitle(meeting), meeting.speakerNames);
+      const title = applyNames(meetingTitle(meeting), namesFor(meeting));
       return [{ id, title, startedAt, durationSeconds, stage, participants: participants(meeting), snippet: match.snippet }];
     }),
   }));

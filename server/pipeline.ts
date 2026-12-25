@@ -30,7 +30,7 @@ export class Pipeline {
   async enqueue(task: Task): Promise<void> {
     if (this.jobs.has(task.id)) throw new Error("This meeting is already being processed");
     const stage: Stage = task.transcribe ? "transcribing" : "summarizing";
-    this.jobs.set(task.id, { id: task.id, title: task.id, stage, progress: null, detail: "In coda" });
+    this.jobs.set(task.id, { id: task.id, title: task.id, stage, progress: null, detail: "queued" });
     try {
       const meeting = await updateMeeting(task.id, (m) => {
         m.stage = stage;
@@ -81,7 +81,7 @@ export class Pipeline {
 
       if (transcribe) {
         if (!meeting.audioFile) throw new Error("The audio of this meeting was not kept");
-        await this.stage(id, "transcribing", "Trascrizione");
+        await this.stage(id, "transcribing", "transcribing");
         const result = await transcribeFile(
           meeting.audioFile,
           settings.stt,
@@ -114,7 +114,7 @@ export class Pipeline {
         return;
       }
 
-      await this.stage(id, "summarizing", "Generazione del riassunto");
+      await this.stage(id, "summarizing", "summarizing");
       // The summary keeps canonical speaker ids; names are applied when rendering.
       const summary = await summarize(
         transcriptLines(meeting.segments, {}),
@@ -128,7 +128,7 @@ export class Pipeline {
 
       const destinations = pendingDestinations(settings.output, meeting.exports);
       if (destinations.length) {
-        meeting = await this.stage(id, "exporting", "Esportazione");
+        meeting = await this.stage(id, "exporting", "exporting");
         const results = await exportMeetingTo(meeting, settings.output, destinations);
         await updateMeeting(id, (m) => {
           m.exports = mergeResults(m.exports, results);

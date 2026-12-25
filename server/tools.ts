@@ -1,6 +1,7 @@
 import { defineAgentTool } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { applyNames, formatDate, meetingTitle, participants, summaryMarkdown, transcriptLines } from "./render";
+import { applyNames, formatDate, meetingTitle, participants, summaryMarkdown, transcriptLines, namesFor } from "./render";
+import { t } from "./language";
 import { allMeetings, matchMeeting, readMeeting } from "./store";
 
 const PAGE = 30_000;
@@ -21,7 +22,7 @@ export const searchMeetingsTool = defineAgentTool({
       if (!match) continue;
       results.push({
         id: meeting.id,
-        title: applyNames(meetingTitle(meeting), meeting.speakerNames),
+        title: applyNames(meetingTitle(meeting), namesFor(meeting)),
         date: formatDate(meeting.startedAt),
         participants: participants(meeting),
         snippet: match.snippet,
@@ -43,11 +44,11 @@ export const getTranscriptTool = defineAgentTool({
   async execute({ meetingId, offset }) {
     const meeting = await readMeeting(meetingId).catch(() => null);
     if (!meeting) return { isError: true, text: `Meeting not found: ${meetingId}` };
-    const transcript = transcriptLines(meeting.segments, meeting.speakerNames);
+    const transcript = transcriptLines(meeting.segments, namesFor(meeting));
     const next = offset + PAGE;
     const parts = [
       offset === 0 ? summaryMarkdown(meeting) : "",
-      "## Trascrizione",
+      `## ${t().document.transcript}`,
       transcript.slice(offset, next),
       next < transcript.length ? `[Continua: chiama di nuovo con offset=${next}]` : "",
     ];

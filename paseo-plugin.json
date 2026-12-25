@@ -21,5 +21,14 @@
   },
   "media": [
     "assets/screenshot.png"
-  ]
+  ],
+  "translations": {
+    "it": {
+      "name": "Meeting Recorder",
+      "description": "Registrazione riunioni senza bot: trascrizione locale, parlanti, riassunti strutturati ed esportazioni (macOS, Apple Silicon).",
+      "media": [
+        "assets/screenshot-it.png"
+      ]
+    }
+  }
 }

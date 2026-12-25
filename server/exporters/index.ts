@@ -1,6 +1,7 @@
 import { access, constants, mkdir } from "node:fs/promises";
 import type { Destination, ExportResult, Meeting } from "../../shared/meeting";
 import type { Settings } from "../../shared/settings";
+import { t } from "../language";
 import { expandPath } from "../paths";
 import { exportToAppleNotes } from "./apple-notes";
 import { exportToFolder } from "./folder";
@@ -56,7 +57,7 @@ export function testDestination(destination: Destination, output: Settings["outp
       const directory = expandPath(output.folder.path);
       await mkdir(directory, { recursive: true });
       await access(directory, constants.W_OK);
-      return `Cartella scrivibile: ${directory}`;
+      return t().export.writable(directory);
     }
     if (destination === "notion") return checkNotion(output.notion.databaseId);
     const sample: Meeting = {
@@ -69,9 +70,9 @@ export function testDestination(destination: Destination, output: Settings["outp
       segments: [{ start: 0, end: 1, speaker: "Tu", channel: "mic", text: "Test." }],
       speakerNames: {},
       summary: {
-        title: "Test esportazione Meeting Recorder",
-        executiveSummary: "Questo è un contenuto di prova: puoi eliminarlo.",
-        keyPoints: ["La destinazione risponde"],
+        title: t().export.testTitle,
+        executiveSummary: t().export.testSummary,
+        keyPoints: [t().export.testPoint],
         decisions: [],
         actionItems: [],
       },

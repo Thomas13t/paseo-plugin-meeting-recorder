@@ -1,9 +1,9 @@
 import type { Meeting } from "../../shared/meeting";
-import { applyNames, displayName, meetingTitle, participants, summaryMarkdown, transcriptLines } from "../render";
+import { applyNames, displayName, meetingTitle, participants, summaryMarkdown, transcriptLines, namesFor } from "../render";
 import type { ExportOptions } from "./types";
 
 export function webhookPayload(meeting: Meeting, options: ExportOptions) {
-  const names = meeting.speakerNames;
+  const names = namesFor(meeting);
   return {
     title: applyNames(meetingTitle(meeting), names),
     summary: summaryMarkdown(meeting),

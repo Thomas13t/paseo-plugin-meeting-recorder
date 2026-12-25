@@ -6,6 +6,7 @@ export const LanguageSchema = z.enum(["auto", "it", "en", "es", "fr", "de"]);
 export const SummaryProviderSchema = z.enum(["paseo", "ollama", "openai"]);
 
 export const SettingsSchema = z.object({
+  ui: z.object({ language: z.enum(["it", "en"]).default("en") }).prefault({}),
   stt: z
     .object({
       model: z.string().default(PASEO_DEFAULT_MODEL),

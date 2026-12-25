@@ -20,7 +20,7 @@ export default function contribute(client: PluginClientContext) {
   });
   client.addCommandCenterItem({
     id: "open-recorder",
-    title: "Apri Meeting Recorder",
+    title: "Meeting Recorder",
     icon: "Mic",
     context: "workspace",
     onSelect({ workspaceLayout }) {
