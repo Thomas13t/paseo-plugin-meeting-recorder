@@ -1,0 +1,68 @@
+{
+  "name": "paseo-plugin-meeting-recorder",
+  "version": "1.0.0",
+  "description": "Bot-free meeting recorder for Paseo on macOS: local transcription, speaker recognition, structured summaries, exports and agent-searchable memory.",
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "meeting",
+    "transcription",
+    "diarization",
+    "macos"
+  ],
+  "license": "MIT",
+  "author": "Thomas13t",
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "index.client.tsx",
+    "index.server.ts",
+    "tsconfig.json",
+    "tsconfig.client.json",
+    "client/",
+    "server/",
+    "shared/",
+    "native/",
+    "scripts/",
+    "bin/audio-capture"
+  ],
+  "scripts": {
+    "embed": "node scripts/embed-assets.mjs",
+    "sync:repo": "node scripts/sync-repo-metadata.mjs",
+    "build:native": "bash scripts/build-native.sh",
+    "build": "npm run embed && npm run build:native && npm run typecheck && node scripts/check-bundle.mjs",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
+    "test": "vitest run",
+    "package:plugin": "npm run build && node scripts/package-plugin.mjs",
+    "prepublishOnly": "npm run sync:repo && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.22.4",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^20.9.0",
+    "@types/react": "~19.2.0",
+    "esbuild": "^0.25.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "zod": "^4.4.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Thomas13t/paseo-plugin-meeting-recorder.git"
+  },
+  "homepage": "https://github.com/Thomas13t/paseo-plugin-meeting-recorder#readme",
+  "bugs": {
+    "url": "https://github.com/Thomas13t/paseo-plugin-meeting-recorder/issues"
+  }
+}

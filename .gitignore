@@ -1,0 +1,31 @@
+# Node / TypeScript
+node_modules/
+dist/
+*.tsbuildinfo
+npm-debug.log*
+coverage/
+
+# Swift / native build output
+bin/
+.build/
+*.o
+*.swiftmodule
+*.dSYM/
+
+# Temporary audio, meeting data and downloaded models
+*.wav
+*.caf
+*.m4a
+*.pcm
+*.onnx
+meetings/
+tmp/
+
+# Packages
+*.tgz
+*.zip
+
+# Local secrets and OS files
+.env
+.env.*
+.DS_Store

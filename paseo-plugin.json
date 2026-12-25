@@ -1,0 +1,22 @@
+{
+  "id": "meeting-recorder",
+  "name": "Meeting Recorder",
+  "description": "Bot-free meeting recording with local transcription, speaker labels, structured summaries and exports (macOS, Apple Silicon).",
+  "requirements": {
+    "paseo": ">=0.22.4"
+  },
+  "build": [
+    [
+      "bash",
+      "scripts/build-native.sh"
+    ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Thomas13t/paseo-plugin-meeting-recorder.git"
+  },
+  "homepage": "https://github.com/Thomas13t/paseo-plugin-meeting-recorder#readme",
+  "bugs": {
+    "url": "https://github.com/Thomas13t/paseo-plugin-meeting-recorder/issues"
+  }
+}
