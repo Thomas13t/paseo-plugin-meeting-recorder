@@ -96,7 +96,8 @@ export default function contribute(server: PluginServerContext) {
       // If capture dies on its own, keep what was recorded and process it.
       void session.capture.done.then(async ({ error }) => {
         if (active !== session || session.stopping) return;
-        pipeline.lastError = `Recording ended unexpectedly: ${error ?? "unknown reason"}`;
+        // No error means the user stopped it from the menu bar.
+        if (error) pipeline.lastError = `Recording ended unexpectedly: ${error}`;
         await finish(session, paseo).catch((e) => console.error(e.message));
       });
       return { id: meeting.id };

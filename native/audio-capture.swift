@@ -9,6 +9,7 @@
 // Every message on stdout is one JSON object per line.
 
 import AVFoundation
+import AppKit
 import CoreGraphics
 import CoreMedia
 import Foundation
@@ -359,6 +360,66 @@ func permissionReport() -> [String: Any] {
    "screenRecording": CGPreflightScreenCaptureAccess() ? "granted" : "denied"]
 }
 
+// MARK: - Menu bar indicator
+
+/// "● REC 00:12" in the macOS menu bar for as long as the recording runs, with a stop command.
+@MainActor
+final class RecordingIndicator: NSObject {
+  private let item: NSStatusItem = {
+    // New items appear leftmost, where a crowded menu bar hides them behind the notch. Ask for a
+    // place near the clock instead (points from the right edge); the user can still Cmd-drag it.
+    let name = "MeetingRecorderIndicator"
+    let key = "NSStatusItem Preferred Position \(name)"
+    if UserDefaults.standard.object(forKey: key) == nil { UserDefaults.standard.set(200, forKey: key) }
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    item.autosaveName = name
+    return item
+  }()
+  private let startedAt = Date()
+  private let onStop: () -> Void
+  private var timer: Timer?
+
+  init(onStop: @escaping () -> Void) {
+    self.onStop = onStop
+    super.init()
+    let menu = NSMenu()
+    menu.addItem(NSMenuItem(title: "Meeting Recorder: registrazione in corso", action: nil, keyEquivalent: ""))
+    menu.addItem(.separator())
+    let stop = NSMenuItem(title: "Ferma registrazione", action: #selector(stopRecording), keyEquivalent: "")
+    stop.target = self
+    menu.addItem(stop)
+    item.menu = menu
+    refresh()
+    let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.refresh() }
+    }
+    // `.common` keeps the clock running while the menu is open.
+    RunLoop.main.add(timer, forMode: .common)
+    self.timer = timer
+  }
+
+  private func refresh() {
+    let total = Int(Date().timeIntervalSince(startedAt))
+    let clock = total >= 3600
+      ? String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+      : String(format: "%02d:%02d", total / 60, total % 60)
+    let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+    let title = NSMutableAttributedString(string: "● ", attributes: [.foregroundColor: NSColor.systemRed, .font: font])
+    title.append(NSAttributedString(string: "REC \(clock)", attributes: [.font: font]))
+    item.button?.attributedTitle = title
+  }
+
+  /// Where the item was placed, or nil when macOS did not put it on screen.
+  var frame: NSRect? { item.button?.window?.frame }
+
+  @objc private func stopRecording() { onStop() }
+
+  func remove() {
+    timer?.invalidate()
+    NSStatusBar.system.removeStatusItem(item)
+  }
+}
+
 // MARK: - Commands
 
 func record(to path: String) async {
@@ -406,8 +467,10 @@ func record(to path: String) async {
     fail("capture_failed", error.localizedDescription)
   }
   emit(["event": "ready", "path": path, "sampleRate": Int(outputSampleRate), "channels": 2])
+  let indicator = await RecordingIndicator { stopper.yield("menu") }
 
   for await _ in stops { break }
+  await indicator.remove()
   microphone.stop()
   await system.stop()
   let seconds = mixer.finish()
@@ -443,8 +506,9 @@ switch arguments.first {
 case "record":
   let path = outputArgument()
   Task { await record(to: path) }
-  // The main run loop delivers audio engine notifications.
-  RunLoop.main.run()
+  // The app run loop serves the menu bar item and delivers audio engine notifications.
+  NSApplication.shared.setActivationPolicy(.accessory)
+  NSApplication.shared.run()
 case "check":
   emit(permissionReport())
 case "request":
@@ -455,6 +519,18 @@ case "request":
     exit(0)
   }
   RunLoop.main.run()
+case "indicator-test":
+  // Shows the menu bar item for three seconds. Records nothing.
+  NSApplication.shared.setActivationPolicy(.accessory)
+  Task { @MainActor in
+    let indicator = RecordingIndicator {}
+    try? await Task.sleep(nanoseconds: 3_000_000_000)
+    let frame = indicator.frame
+    emit(["event": "indicator", "visible": frame != nil, "width": frame?.width ?? 0, "x": frame?.minX ?? 0, "y": frame?.minY ?? 0])
+    indicator.remove()
+    exit(0)
+  }
+  NSApplication.shared.run()
 case "selftest":
   selftest(to: outputArgument())
 default:

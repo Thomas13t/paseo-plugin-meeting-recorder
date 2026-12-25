@@ -12,6 +12,8 @@ Registrazione riunioni senza bot per [Paseo](https://paseo.sh), su macOS 13+ con
 
 La registrazione avviene **sul Mac dove gira il daemon di Paseo**, anche se usi l'app da un altro dispositivo.
 
+Mentre registri, nella barra dei menu di macOS compare **● REC** con il tempo trascorso; dal suo menu puoi fermare la registrazione. Se la barra è molto piena, macOS può nascondere l'indicatore.
+
 ## Requisiti
 
 - macOS 13 o successivo, Apple Silicon.

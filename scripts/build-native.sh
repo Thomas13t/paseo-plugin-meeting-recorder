@@ -12,6 +12,7 @@ mkdir -p bin
 xcrun swiftc native/audio-capture.swift \
   -O \
   -target arm64-apple-macos13.0 \
+  -framework AppKit \
   -framework AVFoundation \
   -framework ScreenCaptureKit \
   -framework CoreMedia \

@@ -12,4 +12,5 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il v
 - Esportazione in cartella/Obsidian, Apple Note, Notion e webhook.
 - Pulsante "Lavora con un agente" per aprire una conversazione su una riunione.
 - Download dei modelli solo dopo consenso esplicito.
+- Indicatore "● REC" nella barra dei menu di macOS, con comando per fermare.
 - Pannello workspace (Registra, Riunioni, Impostazioni) e tool agente `search_meetings`, `get_meeting_transcript`.
