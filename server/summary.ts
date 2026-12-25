@@ -116,7 +116,7 @@ async function postJson(url: string, body: unknown, headers: Record<string, stri
 
 const trimUrl = (url: string) => url.trim().replace(/\/+$/, "");
 
-async function pickPaseoModel(paseo: Paseo): Promise<string> {
+export async function pickPaseoModel(paseo: Paseo): Promise<string> {
   const { providers } = await paseo.providers.listAvailable();
   const available = providers.filter((p) => p.available).map((p) => p.provider);
   const provider = ["claude", "codex"].find((p) => available.includes(p)) ?? available[0];

@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
+import { openConversation } from "./server/conversation";
 import { enabledDestinations, exportMeetingTo, mergeResults, testDestination } from "./server/exporters";
 import { listSttModels, paseoSpeechDefault } from "./server/models";
 import { ensureCaptureBinary } from "./server/native";
@@ -20,6 +21,7 @@ import {
   getStatusRpc,
   listAvailableModelsRpc,
   listMeetingsRpc,
+  openConversationRpc,
   permissionsRpc,
   regenerateSummaryRpc,
   renameSpeakerRpc,
@@ -168,6 +170,12 @@ export default function contribute(server: PluginServerContext) {
     assertIdle(id);
     await deleteMeeting(id);
     return { id };
+  });
+
+  server.handle(openConversationRpc, async ({ id, workspaceId }, { paseo }) => {
+    const meeting = await readMeeting(id);
+    const { llm } = await readSettings();
+    return { agentId: await openConversation(meeting, paseo, llm.paseoProvider, workspaceId) };
   });
 
   server.handle(getSettingsRpc, settingsView);

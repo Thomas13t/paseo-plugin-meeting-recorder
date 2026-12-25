@@ -1,5 +1,5 @@
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useRpc } from "@getpaseo/plugin/client";
+import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
 import { copyText, Markdown, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import {
   getMeetingRpc,
   getSettingsRpc,
   listMeetingsRpc,
+  openConversationRpc,
   type MeetingView,
   regenerateSummaryRpc,
   renameSpeakerRpc,
@@ -41,9 +42,11 @@ interface Props {
   status: Status | undefined;
   openId: string | null;
   setOpenId(id: string | null): void;
+  navigation?: PluginScreenProps["navigation"];
+  workspaceId?: string;
 }
 
-export function MeetingsTab({ theme, status, openId, setOpenId }: Props) {
+export function MeetingsTab({ theme, status, openId, setOpenId, navigation, workspaceId }: Props) {
   const [query, setQuery] = useState("");
   const list = useRpc(listMeetingsRpc);
   const meetings = useQuery({
@@ -52,7 +55,18 @@ export function MeetingsTab({ theme, status, openId, setOpenId }: Props) {
     refetchInterval: 4000,
     enabled: !openId,
   });
-  if (openId) return <Detail theme={theme} id={openId} status={status} back={() => setOpenId(null)} />;
+  if (openId) {
+    return (
+      <Detail
+        theme={theme}
+        id={openId}
+        status={status}
+        back={() => setOpenId(null)}
+        navigation={navigation}
+        workspaceId={workspaceId}
+      />
+    );
+  }
   return (
     <View style={{ gap: 10 }}>
       <TextInput
@@ -96,7 +110,9 @@ export function MeetingsTab({ theme, status, openId, setOpenId }: Props) {
   );
 }
 
-function Detail({ theme, id, status, back }: { theme: PluginTheme; id: string; status: Status | undefined; back(): void }) {
+type DetailProps = Pick<Props, "theme" | "status" | "navigation" | "workspaceId"> & { id: string; back(): void };
+
+function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProps) {
   const get = useRpc(getMeetingRpc);
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -116,6 +132,14 @@ function Detail({ theme, id, status, back }: { theme: PluginTheme; id: string; s
   const settings = useQuery({ queryKey: ["meeting-recorder", "settings"], queryFn: () => getSettings({}) });
   const includeTranscript = include ?? settings.data?.settings.output.includeTranscriptInExport ?? false;
 
+  const openConversation = useRpc(openConversationRpc);
+  const conversationMutation = useMutation({
+    mutationFn: () => openConversation({ id, workspaceId }),
+    onSuccess: ({ agentId }) => {
+      if (navigation) navigation.openAgent({ agentId });
+      else toast.show("Conversazione creata: la trovi nella barra laterale");
+    },
+  });
   const regenerate = useRpc(regenerateSummaryRpc);
   const retranscribe = useRpc(retranscribeRpc);
   const remove = useRpc(deleteMeetingRpc);
@@ -133,12 +157,21 @@ function Detail({ theme, id, status, back }: { theme: PluginTheme; id: string; s
 
   const data = meeting.data;
   const error =
-    meeting.error ?? regenerateMutation.error ?? retranscribeMutation.error ?? exportMutation.error ?? deleteMutation.error;
+    meeting.error ?? conversationMutation.error ?? regenerateMutation.error ?? retranscribeMutation.error ?? exportMutation.error ?? deleteMutation.error;
 
   return (
     <View style={{ gap: 14 }}>
       <Row>
         <Button theme={theme} label="← Riunioni" onPress={back} />
+        {data ? (
+          <Button
+            theme={theme}
+            tone="primary"
+            label={conversationMutation.isPending ? "Apro la conversazione…" : "💬 Lavora con un agente"}
+            disabled={conversationMutation.isPending || !!job}
+            onPress={() => conversationMutation.mutate()}
+          />
+        ) : null}
         {data ? (
           <Button
             theme={theme}

@@ -65,6 +65,12 @@ export const regenerateSummaryRpc = defineRpc({ name: "regenerate_summary", inpu
 export const retranscribeRpc = defineRpc({ name: "retranscribe", input: Id, output: Id });
 export const deleteMeetingRpc = defineRpc({ name: "delete_meeting", input: Id, output: Id });
 
+export const openConversationRpc = defineRpc({
+  name: "open_conversation",
+  input: z.object({ id: z.string(), workspaceId: z.string().optional() }),
+  output: z.object({ agentId: z.string() }),
+});
+
 export const SettingsViewSchema = z.object({
   settings: SettingsSchema,
   secrets: z.object({ openaiApiKey: z.boolean(), notionToken: z.boolean() }),

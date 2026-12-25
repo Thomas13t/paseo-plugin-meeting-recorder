@@ -1,4 +1,4 @@
-import { type PluginHostProps, useRpc } from "@getpaseo/plugin/client";
+import { type PluginHostProps, type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,7 +16,13 @@ const TABS = [
 ] as const;
 
 /** Used both as a workspace panel and as the screen behind the sidebar item. */
-export function MeetingRecorderPanel({ theme, layout }: Pick<PluginHostProps, "theme" | "layout">) {
+type Props = Pick<PluginHostProps, "theme" | "layout"> & {
+  navigation?: PluginScreenProps["navigation"];
+  /** Set when shown inside a workspace: conversations are created there. */
+  workspaceId?: string;
+};
+
+export function MeetingRecorderPanel({ theme, layout, navigation, workspaceId }: Props) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("record");
   const [openId, setOpenId] = useState<string | null>(null);
   const getStatus = useRpc(getStatusRpc);
@@ -49,7 +55,14 @@ export function MeetingRecorderPanel({ theme, layout }: Pick<PluginHostProps, "t
           />
         )}
         {tab === "meetings" && (
-          <MeetingsTab theme={theme} status={status.data} openId={openId} setOpenId={setOpenId} />
+          <MeetingsTab
+            theme={theme}
+            status={status.data}
+            openId={openId}
+            setOpenId={setOpenId}
+            navigation={navigation}
+            workspaceId={workspaceId}
+          />
         )}
         {tab === "settings" && <SettingsTab theme={theme} />}
       </ScrollView>
