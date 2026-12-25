@@ -362,7 +362,7 @@ func permissionReport() -> [String: Any] {
 
 // MARK: - Menu bar indicator
 
-/// "● REC 00:12" in the macOS menu bar for as long as the recording runs, with a stop command.
+/// A small dot and the elapsed time in the macOS menu bar for as long as the recording runs, with a stop command.
 @MainActor
 final class RecordingIndicator: NSObject {
   private let item: NSStatusItem = {
@@ -403,9 +403,14 @@ final class RecordingIndicator: NSObject {
     let clock = total >= 3600
       ? String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
       : String(format: "%02d:%02d", total / 60, total % 60)
-    let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-    let title = NSMutableAttributedString(string: "● ", attributes: [.foregroundColor: NSColor.systemRed, .font: font])
-    title.append(NSAttributedString(string: "REC \(clock)", attributes: [.font: font]))
+    // Deliberately quiet: a small dot and the time in the secondary label colour.
+    let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+    let title = NSMutableAttributedString(string: "● ", attributes: [
+      .foregroundColor: NSColor.systemRed.withAlphaComponent(0.8),
+      .font: NSFont.systemFont(ofSize: 7),
+      .baselineOffset: 1.5,
+    ])
+    title.append(NSAttributedString(string: clock, attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
     item.button?.attributedTitle = title
   }
 

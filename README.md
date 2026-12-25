@@ -12,7 +12,7 @@ Registrazione riunioni senza bot per [Paseo](https://paseo.sh), su macOS 13+ con
 
 La registrazione avviene **sul Mac dove gira il daemon di Paseo**, anche se usi l'app da un altro dispositivo.
 
-Mentre registri, nella barra dei menu di macOS compare **● REC** con il tempo trascorso; dal suo menu puoi fermare la registrazione. Se la barra è molto piena, macOS può nascondere l'indicatore.
+Mentre registri, nella barra dei menu di macOS compare un piccolo puntino rosso con il tempo trascorso; dal suo menu puoi fermare la registrazione. Se la barra è molto piena, macOS può nascondere l'indicatore.
 
 ## Requisiti
 
@@ -28,7 +28,7 @@ I plugin di Paseo sono codice fidato senza sandbox: leggi il sorgente prima di i
 ### Da Git
 
 ```bash
-paseo plugin install github:Thomas13t/paseo-plugin-meeting-recorder --ref v1.0.0
+paseo plugin install github:Thomas13t/paseo-plugin-meeting-recorder --ref v1.0.1
 ```
 
 Paseo esegue `scripts/build-native.sh` e compila il binario.
@@ -39,7 +39,7 @@ Paseo esegue `scripts/build-native.sh` e compila il binario.
 
 ```bash
 mkdir -p ~/paseo-plugins/meeting-recorder
-tar -xzf paseo-plugin-meeting-recorder-1.0.0.tgz -C ~/paseo-plugins/meeting-recorder
+tar -xzf paseo-plugin-meeting-recorder-1.0.1.tgz -C ~/paseo-plugins/meeting-recorder
 paseo plugin install ~/paseo-plugins/meeting-recorder/package
 ```
 
@@ -126,4 +126,4 @@ paseo plugin reload meeting-recorder
 
 Dopo aver modificato `native/`, esegui `npm run embed` e committa `server/embedded.generated.ts`.
 
-Per pubblicare: aggiorna `version` e `CHANGELOG.md`, poi `git tag v1.0.0 && git push origin main v1.0.0`. Il workflow crea la GitHub Release.
+Per pubblicare: aggiorna `version` e `CHANGELOG.md`, poi `git tag v1.0.1 && git push origin main v1.0.1`. Il workflow crea la GitHub Release.

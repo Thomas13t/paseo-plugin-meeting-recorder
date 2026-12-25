@@ -4,7 +4,7 @@ Meeting Recorder records your meetings on the Mac that runs the Paseo daemon, wi
 
 Your microphone and the system audio are captured on separate channels. Transcription and speaker recognition run locally with the speech models Paseo already downloaded. A structured summary is then written by a Paseo agent, Ollama or an OpenAI compatible API, and exported where you choose. Agents can search past meetings.
 
-While recording, a red REC indicator with the elapsed time shows in the macOS menu bar and can stop the recording.
+While recording, a small red dot with the elapsed time shows in the macOS menu bar and can stop the recording.
 
 ## Setup
 
