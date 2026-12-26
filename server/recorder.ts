@@ -8,12 +8,14 @@ interface CaptureEvent {
   mic?: number;
   system?: number;
   seconds?: number;
+  micSilent?: boolean;
+  systemSilent?: boolean;
   microphone?: string;
   screenRecording?: string;
 }
 
 export interface Capture {
-  readonly levels: { seconds: number; mic: number; system: number };
+  readonly levels: { seconds: number; mic: number; system: number; micSilent: boolean; systemSilent: boolean };
   readonly warnings: string[];
   /** As last confirmed by the capture process, which the menu bar can also change. */
   readonly paused: boolean;
@@ -25,7 +27,7 @@ export interface Capture {
 
 export async function startCapture(binary: string, output: string, language: string): Promise<Capture> {
   const child = spawnProcess(binary, ["record", "--output", output, "--language", language], { stdio: "pipe" }) as ChildProcessWithoutNullStreams;
-  const levels = { seconds: 0, mic: 0, system: 0 };
+  const levels = { seconds: 0, mic: 0, system: 0, micSilent: false, systemSilent: false };
   const warnings: string[] = [];
   let failure: string | null = null;
   let stopped = false;
@@ -52,6 +54,8 @@ export async function startCapture(binary: string, output: string, language: str
     if (event.event === "level") {
       levels.mic = event.mic ?? 0;
       levels.system = event.system ?? 0;
+      levels.micSilent = event.micSilent ?? false;
+      levels.systemSilent = event.systemSilent ?? false;
       levels.seconds = event.seconds ?? levels.seconds;
     }
     if (event.event === "paused" || event.event === "resumed") {

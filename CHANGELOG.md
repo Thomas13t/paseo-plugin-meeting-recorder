@@ -2,6 +2,12 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il versionamento è [semver](https://semver.org/lang/it/).
 
+## [Unreleased]
+
+### Aggiunto
+
+- Avviso discreto quando non arriva segnale dal microfono o dall'audio di sistema.
+
 ## [1.3.0] - 2026-12-26
 
 ### Aggiunto

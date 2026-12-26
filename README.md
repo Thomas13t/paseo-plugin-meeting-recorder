@@ -12,7 +12,7 @@ Registrazione riunioni senza bot per [Paseo](https://paseo.sh), su macOS 13+ con
 
 La registrazione avviene **sul Mac dove gira il daemon di Paseo**, anche se usi l'app da un altro dispositivo.
 
-Mentre registri, nella barra dei menu di macOS compaiono il tempo trascorso e i pulsanti pausa/riprendi e stop; gli stessi comandi sono nel pannello. In pausa non viene salvato nulla. Se la barra è molto piena, macOS può nascondere l'indicatore.
+Mentre registri, nella barra dei menu di macOS compaiono il tempo trascorso e i pulsanti pausa/riprendi e stop; gli stessi comandi sono nel pannello. In pausa non viene salvato nulla. Se il microfono non manda alcun segnale per 5 secondi, o l'audio di sistema non è ancora arrivato dopo un minuto, compaiono un piccolo microfono barrato in alto e una riga nel pannello. Se la barra è molto piena, macOS può nascondere l'indicatore.
 
 ## Requisiti
 

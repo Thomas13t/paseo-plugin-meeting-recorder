@@ -24,6 +24,8 @@ export const StatusSchema = z.object({
       system: z.number(),
       starting: z.boolean(),
       paused: z.boolean(),
+      micSilent: z.boolean(),
+      systemSilent: z.boolean(),
     })
     .nullable(),
   jobs: z.array(JobSchema),

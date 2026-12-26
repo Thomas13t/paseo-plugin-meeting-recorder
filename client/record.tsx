@@ -97,6 +97,11 @@ export function RecordTab({
         <View style={{ gap: 10 }}>
           <Meter theme={theme} label={strings.record.mic} level={recording.mic} />
           <Meter theme={theme} label={strings.record.system} level={recording.system} />
+          {!recording.paused && (recording.micSilent || recording.systemSilent) ? (
+            <Label theme={theme} muted size="sm">
+              {[recording.micSilent && strings.record.noMic, recording.systemSilent && strings.record.noSystem].filter(Boolean).join(" ")}
+            </Label>
+          ) : null}
           <Steps theme={theme} current="recording" />
         </View>
       )}

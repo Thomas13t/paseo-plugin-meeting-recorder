@@ -136,6 +136,8 @@ export default function contribute(server: PluginServerContext) {
           system: active.capture?.levels.system ?? 0,
           starting: !active.capture,
           paused: active.capture?.paused ?? false,
+          micSilent: active.capture?.levels.micSilent ?? false,
+          systemSilent: active.capture?.levels.systemSilent ?? false,
         }
       : null,
     jobs: [...pipeline.jobs.values()],

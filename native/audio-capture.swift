@@ -99,6 +99,27 @@ final class WavWriter {
   }
 }
 
+// MARK: - Signal check
+
+/// Remembers when a source last delivered anything but digital silence.
+struct SignalMonitor {
+  private(set) var lastSignal = 0.0
+  private(set) var heard = false
+
+  mutating func observe(_ samples: [Float], at seconds: Double) {
+    if samples.contains(where: { abs($0) > 1e-5 }) {
+      lastSignal = seconds
+      heard = true
+    }
+  }
+
+  /// A working microphone always picks up some noise, so five silent seconds mean something is wrong.
+  func microphoneSilent(at seconds: Double) -> Bool { seconds - lastSignal >= 5 }
+
+  /// System audio is legitimately silent between speakers: only report it when nothing ever arrived.
+  func systemSilent(at seconds: Double) -> Bool { !heard && seconds >= 60 }
+}
+
 // MARK: - Channel buffer and mixer
 
 /// Samples of one source waiting to be interleaved. All access happens on the mixer queue.
@@ -147,6 +168,11 @@ final class Mixer {
   private let writer: WavWriter
   private var mic = Channel()
   private var system = Channel()
+  private var micSignal = SignalMonitor()
+  private var systemSignal = SignalMonitor()
+  /// Called on the mixer queue when the microphone warning starts or ends.
+  var onSilence: ((Bool) -> Void)?
+  private var warned = false
   private var timer: DispatchSourceTimer?
   private var startedAt = DispatchTime.now()
   private var ticks = 0
@@ -196,13 +222,17 @@ final class Mixer {
 
   func appendMic(_ samples: [Float]) {
     queue.async {
-      if !self.paused { self.mic.append(samples, framesDueAtArrival: self.framesDue, written: self.writer.frames) }
+      if self.paused { return }
+      self.micSignal.observe(samples, at: Double(self.framesDue) / outputSampleRate)
+      self.mic.append(samples, framesDueAtArrival: self.framesDue, written: self.writer.frames)
     }
   }
 
   func appendSystem(_ samples: [Float]) {
     queue.async {
-      if !self.paused { self.system.append(samples, framesDueAtArrival: self.framesDue, written: self.writer.frames) }
+      if self.paused { return }
+      self.systemSignal.observe(samples, at: Double(self.framesDue) / outputSampleRate)
+      self.system.append(samples, framesDueAtArrival: self.framesDue, written: self.writer.frames)
     }
   }
 
@@ -214,8 +244,15 @@ final class Mixer {
     if system.pending.count > limit { system.pending.removeFirst(system.pending.count - limit) }
     ticks += 1
     if ticks % 2 == 0 {
-      emit(["event": "level", "mic": mic.level(), "system": system.level(),
-            "seconds": Double(framesDue) / outputSampleRate])
+      let now = Double(framesDue) / outputSampleRate
+      let micSilent = !paused && micSignal.microphoneSilent(at: now)
+      let systemSilent = !paused && systemSignal.systemSilent(at: now)
+      emit(["event": "level", "mic": mic.level(), "system": system.level(), "seconds": now,
+            "micSilent": micSilent, "systemSilent": systemSilent])
+      if (micSilent || systemSilent) != warned {
+        warned = micSilent || systemSilent
+        onSilence?(warned)
+      }
     }
   }
 
@@ -410,6 +447,7 @@ final class RecordingIndicator: NSObject {
   private let onPause: (Bool) -> Void
   private let onStop: () -> Void
   private let label = NSTextField(labelWithString: "")
+  private let warning = NSImageView()
   private(set) var pauseButton = NSButton()
   private(set) var stopButton = NSButton()
   private var paused = false
@@ -425,7 +463,11 @@ final class RecordingIndicator: NSObject {
     label.textColor = .secondaryLabelColor
     pauseButton = button("pause.fill", english ? "Pause" : "Pausa", #selector(togglePause))
     stopButton = button("stop.fill", english ? "Stop recording" : "Ferma registrazione", #selector(stopRecording))
-    let stack = NSStackView(views: [label, pauseButton, stopButton])
+    warning.image = symbol("mic.slash", english ? "No audio signal" : "Nessun segnale audio")
+    warning.contentTintColor = .secondaryLabelColor
+    warning.toolTip = english ? "No audio signal: check the microphone" : "Nessun segnale audio: controlla il microfono"
+    warning.isHidden = true
+    let stack = NSStackView(views: [warning, label, pauseButton, stopButton])
     stack.spacing = 7
     stack.translatesAutoresizingMaskIntoConstraints = false
     if let host = item.button {
@@ -474,6 +516,11 @@ final class RecordingIndicator: NSObject {
     pauseButton.image = symbol(value ? "play.fill" : "pause.fill", description)
     pauseButton.toolTip = description
     refresh()
+  }
+
+  func show(silent: Bool) {
+    warning.isHidden = !silent
+    item.length = silent ? 118 : 100
   }
 
   /// Where the item was placed, or nil when macOS did not put it on screen.
@@ -552,6 +599,9 @@ func record(to path: String) async {
     elapsed: { mixer.seconds },
     onPause: { stopper.yield($0 ? "pause" : "resume") },
     onStop: { stopper.yield("menu") })
+  mixer.onSilence = { silent in
+    Task { @MainActor in indicator.show(silent: silent) }
+  }
 
   for await command in stops {
     guard command == "pause" || command == "resume" else { break }
@@ -625,6 +675,7 @@ case "indicator-test":
     indicator.show(paused: true)
     indicator.pauseButton.performClick(nil)
     indicator.stopButton.performClick(nil)
+    indicator.show(silent: true)
     try? await Task.sleep(nanoseconds: 1_500_000_000)
     let frame = indicator.frame
     emit(["event": "indicator", "visible": frame != nil, "width": frame?.width ?? 0, "x": frame?.minX ?? 0,
@@ -633,6 +684,20 @@ case "indicator-test":
     exit(0)
   }
   NSApplication.shared.run()
+case "silence-test":
+  // Exercises the signal check with synthetic samples. Records nothing.
+  var mic = SignalMonitor()
+  var system = SignalMonitor()
+  let noise: [Float] = [0.001, -0.001]
+  let zero: [Float] = [0, 0]
+  mic.observe(noise, at: 1)
+  mic.observe(zero, at: 7)
+  system.observe(zero, at: 30)
+  var heard = system
+  heard.observe(noise, at: 40)
+  emit(["event": "silence", "micAt5": mic.microphoneSilent(at: 5), "micAt7": mic.microphoneSilent(at: 7),
+        "systemAt30": system.systemSilent(at: 30), "systemAt61": system.systemSilent(at: 61),
+        "heardSystemAt600": heard.systemSilent(at: 600)])
 case "selftest":
   selftest(to: outputArgument())
 default:
