@@ -37,7 +37,7 @@ async function persist(meeting: Meeting): Promise<Meeting> {
   return meeting;
 }
 
-export async function createMeeting(now = new Date()): Promise<Meeting> {
+export async function createMeeting(now = new Date(), workspaceId: string | null = null): Promise<Meeting> {
   await mkdir(meetingsDir(), { recursive: true, mode: 0o700 });
   const two = (n: number) => String(n).padStart(2, "0");
   const base = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}T${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
@@ -59,6 +59,7 @@ export async function createMeeting(now = new Date()): Promise<Meeting> {
     markdownFile: null,
     exports: [],
     archived: false,
+    workspaceId,
   });
 }
 

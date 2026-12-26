@@ -81,6 +81,7 @@ export function testDestination(destination: Destination, output: Settings["outp
       markdownFile: null,
       exports: [],
       archived: false,
+      workspaceId: null,
     };
     const options = { output, includeTranscript: false };
     if (destination === "appleNotes") return exportToAppleNotes(sample, options);

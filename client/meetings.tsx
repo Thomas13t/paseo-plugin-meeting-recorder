@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
-import { copyText, Markdown, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, Markdown, SettingsSelect, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
@@ -11,6 +11,8 @@ import {
   getMeetingRpc,
   getSettingsRpc,
   listMeetingsRpc,
+  listWorkspacesRpc,
+  setMeetingWorkspaceRpc,
   openConversationRpc,
   type MeetingView,
   regenerateSummaryRpc,
@@ -249,6 +251,8 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
             <Markdown>{data.summaryMarkdown}</Markdown>
           )}
 
+          <WorkspacePicker view={data} onChanged={(next) => queryClient.setQueryData(key, next)} />
+
           <Speakers theme={theme} view={data} onRenamed={(next) => queryClient.setQueryData(key, next)} />
 
           <View style={{ gap: 8 }}>
@@ -278,6 +282,32 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
         </>
       ) : null}
     </View>
+  );
+}
+
+/** Which workspace the meeting belongs to; matters when agents only see their own. */
+function WorkspacePicker({ view, onChanged }: { view: MeetingView; onChanged(next: MeetingView): void }) {
+  const strings = useStrings();
+  const list = useRpc(listWorkspacesRpc);
+  const assign = useRpc(setMeetingWorkspaceRpc);
+  const workspaces = useQuery({ queryKey: ["meeting-recorder", "workspaces"], queryFn: () => list({}) });
+  const mutation = useMutation({ mutationFn: assign, onSuccess: onChanged });
+  const current = view.meeting.workspaceId ?? "";
+  const options = [
+    { value: "", label: strings.detail.noWorkspace },
+    ...(workspaces.data?.workspaces ?? []).map((w) => ({ value: w.id, label: w.name })),
+  ];
+  // A workspace that was archived since still shows what the meeting is assigned to.
+  if (!options.some((o) => o.value === current)) options.push({ value: current, label: current });
+  return (
+    <SettingsSelect
+      label={strings.detail.workspace}
+      error={(workspaces.error ?? mutation.error)?.message ?? null}
+      value={current}
+      options={options}
+      disabled={mutation.isPending}
+      onValueChange={(value) => mutation.mutate({ id: view.meeting.id, workspaceId: value || null })}
+    />
   );
 }
 

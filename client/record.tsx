@@ -47,8 +47,10 @@ export function RecordTab({
   error,
   refresh,
   open,
+  workspaceId,
 }: {
   theme: PluginTheme;
+  workspaceId?: string;
   status: Status | undefined;
   error: string | null;
   refresh(): void;
@@ -60,7 +62,7 @@ export function RecordTab({
   const permissions = useRpc(permissionsRpc);
   const pause = useRpc(pauseRecordingRpc);
   const pauseMutation = useMutation({ mutationFn: (paused: boolean) => pause({ paused }), onSettled: refresh });
-  const startMutation = useMutation({ mutationFn: () => start({}), onSettled: refresh });
+  const startMutation = useMutation({ mutationFn: () => start({ workspaceId }), onSettled: refresh });
   const stopMutation = useMutation({ mutationFn: () => stop({}), onSettled: refresh });
   const permissionMutation = useMutation({ mutationFn: () => permissions({ request: true }) });
 

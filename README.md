@@ -28,7 +28,7 @@ I plugin di Paseo sono codice fidato senza sandbox: leggi il sorgente prima di i
 ### Da Git
 
 ```bash
-paseo plugin install github:Thomas13t/paseo-plugin-meeting-recorder --ref v1.2.0
+paseo plugin install github:Thomas13t/paseo-plugin-meeting-recorder --ref v1.3.0
 ```
 
 Paseo esegue `scripts/build-native.sh` e compila il binario.
@@ -39,7 +39,7 @@ Paseo esegue `scripts/build-native.sh` e compila il binario.
 
 ```bash
 mkdir -p ~/paseo-plugins/meeting-recorder
-tar -xzf paseo-plugin-meeting-recorder-1.2.0.tgz -C ~/paseo-plugins/meeting-recorder
+tar -xzf paseo-plugin-meeting-recorder-1.3.0.tgz -C ~/paseo-plugins/meeting-recorder
 paseo plugin install ~/paseo-plugins/meeting-recorder/package
 ```
 
@@ -104,7 +104,11 @@ Ogni riunione ha **Archive** e **Delete** nell'elenco e nella scheda aperta. Le 
 - `search_meetings(query, limit)`
 - `get_meeting_transcript(meetingId, offset)`
 
-Sono disponibili agli agenti (non in background) il cui provider supporta i tool dei plugin.
+Sono disponibili agli agenti (non in background) il cui provider supporta i tool dei plugin. **Di default un agente di qualsiasi workspace può leggere le trascrizioni complete di tutte le riunioni.** In **Impostazioni > Accesso degli agenti** puoi limitarlo al proprio workspace o disattivarlo:
+
+- la riunione registrata da un pannello in un workspace appartiene a quello; puoi cambiarlo nella scheda della riunione;
+- l'agente aperto con **Lavora con un agente** legge sempre quella riunione;
+- il limite vale per i tool del plugin: un agente con accesso ai file può comunque leggere `$PASEO_HOME/meetings`.
 
 ## Limiti
 
@@ -130,4 +134,4 @@ paseo plugin reload meeting-recorder
 
 Dopo aver modificato `native/`, esegui `npm run embed` e committa `server/embedded.generated.ts`.
 
-Per pubblicare: aggiorna `version` e `CHANGELOG.md`, poi `git tag v1.2.0 && git push origin main v1.2.0`. Il workflow crea la GitHub Release.
+Per pubblicare: aggiorna `version` e `CHANGELOG.md`, poi `git tag v1.3.0 && git push origin main v1.3.0`. Il workflow crea la GitHub Release.

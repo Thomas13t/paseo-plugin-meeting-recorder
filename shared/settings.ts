@@ -5,7 +5,11 @@ export const PASEO_DEFAULT_MODEL = "paseo-default";
 export const LanguageSchema = z.enum(["auto", "it", "en", "es", "fr", "de"]);
 export const SummaryProviderSchema = z.enum(["paseo", "ollama", "openai"]);
 
+export const AgentAccessSchema = z.enum(["all", "workspace", "off"]);
+export type AgentAccess = z.infer<typeof AgentAccessSchema>;
+
 export const SettingsSchema = z.object({
+  agents: z.object({ access: AgentAccessSchema.default("all") }).prefault({}),
   ui: z.object({ language: z.enum(["it", "en"]).default("en") }).prefault({}),
   stt: z
     .object({

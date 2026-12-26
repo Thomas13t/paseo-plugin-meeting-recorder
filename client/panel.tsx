@@ -46,6 +46,7 @@ export function MeetingRecorderPanel({ theme, layout, navigation, workspaceId }:
         {tab === "record" && (
           <RecordTab
             theme={theme}
+            workspaceId={workspaceId}
             status={status.data}
             error={status.error?.message ?? null}
             refresh={() => void status.refetch()}

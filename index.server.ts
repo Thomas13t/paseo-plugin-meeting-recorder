@@ -22,6 +22,8 @@ import {
   getStatusRpc,
   listAvailableModelsRpc,
   listMeetingsRpc,
+  listWorkspacesRpc,
+  setMeetingWorkspaceRpc,
   pauseRecordingRpc,
   openConversationRpc,
   permissionsRpc,
@@ -82,13 +84,13 @@ export default function contribute(server: PluginServerContext) {
     await pipeline.enqueue({ id: session.id, paseo, transcribe: true });
   }
 
-  server.handle(startRecordingRpc, async (_input, { paseo }) => {
+  server.handle(startRecordingRpc, async ({ workspaceId }, { paseo }) => {
     if (active) throw new Error("A recording is already running");
     const session: Active = { id: "", capture: null, stopping: false };
     active = session;
     try {
       const binary = await ensureCaptureBinary();
-      const meeting = await createMeeting();
+      const meeting = await createMeeting(new Date(), workspaceId ?? null);
       session.id = meeting.id;
       await mkdir(audioDir(), { recursive: true, mode: 0o700 });
       const audioFile = join(audioDir(), `${meeting.id}.wav`);
@@ -184,6 +186,18 @@ export default function contribute(server: PluginServerContext) {
       m.archived = archived;
     });
     return { id };
+  });
+
+  server.handle(setMeetingWorkspaceRpc, async ({ id, workspaceId }) => {
+    const meeting = await updateMeeting(id, (m) => {
+      m.workspaceId = workspaceId;
+    });
+    return view(meeting);
+  });
+
+  server.handle(listWorkspacesRpc, async (_input, { paseo }) => {
+    const { entries } = await paseo.workspaces.list();
+    return { workspaces: entries.map((w) => ({ id: w.id, name: w.title || w.name })) };
   });
 
   server.handle(deleteMeetingRpc, async ({ id }) => {

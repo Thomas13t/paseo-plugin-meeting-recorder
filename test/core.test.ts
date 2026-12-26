@@ -285,3 +285,18 @@ describe("archiving", () => {
     expect((await readMeeting(meeting.id)).archived).toBe(true);
   });
 });
+
+describe("agent access", () => {
+  it("limits tools to the chosen scope, keeping meetings handed to an agent readable", async () => {
+    const { canRead, MEETING_METADATA_KEY } = await import("../server/access");
+    const meeting = { id: "m1", workspaceId: "wks_a" };
+    const unassigned = { id: "m2", workspaceId: null };
+    const agent = { workspaceId: "wks_b" };
+    expect(canRead(meeting, "all", agent)).toBe(true);
+    expect(canRead(meeting, "workspace", agent)).toBe(false);
+    expect(canRead(meeting, "workspace", { workspaceId: "wks_a" })).toBe(true);
+    expect(canRead(unassigned, "workspace", { workspaceId: null })).toBe(false);
+    expect(canRead(meeting, "off", { workspaceId: "wks_a" })).toBe(false);
+    expect(canRead(meeting, "off", { workspaceId: null, metadata: { [MEETING_METADATA_KEY]: "m1" } })).toBe(true);
+  });
+});

@@ -2,6 +2,13 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il versionamento è [semver](https://semver.org/lang/it/).
 
+## [1.3.0] - 2026-12-26
+
+### Aggiunto
+
+- Accesso degli agenti alle riunioni: tutti i workspace, solo il proprio, o disattivato.
+- Workspace di appartenenza di ogni riunione.
+
 ## [1.2.0] - 2026-12-25
 
 ### Aggiunto

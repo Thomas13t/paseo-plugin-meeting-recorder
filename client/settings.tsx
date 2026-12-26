@@ -132,6 +132,22 @@ function Form({ theme, initial }: { theme: PluginTheme; initial: SettingsView })
         </SettingsCard>
       </SettingsSection>
 
+      <SettingsSection title={s.agentAccess}>
+        <SettingsCard>
+          <SettingsSelect
+            label={s.agentAccessLabel}
+            hint={s.agentAccessHint}
+            value={draft.agents.access}
+            options={[
+              { value: "all", label: s.accessAll },
+              { value: "workspace", label: s.accessWorkspace },
+              { value: "off", label: s.accessOff },
+            ]}
+            onValueChange={(access) => setDraft((d) => ({ ...d, agents: { access } }))}
+          />
+        </SettingsCard>
+      </SettingsSection>
+
       <SettingsSection title={s.stt}>
         <SettingsCard>
           <SettingsSelect

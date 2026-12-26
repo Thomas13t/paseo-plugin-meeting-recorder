@@ -1,4 +1,5 @@
 import type { Meeting } from "../shared/meeting";
+import { MEETING_METADATA_KEY } from "./access";
 import { meetingsDir } from "./paths";
 import { applyNames, meetingTitle, summaryMarkdown, namesFor } from "./render";
 import { type Paseo, pickPaseoModel } from "./summary";
@@ -25,6 +26,7 @@ export async function openConversation(
   const options = {
     title: applyNames(meetingTitle(meeting), namesFor(meeting)),
     prompt: conversationPrompt(meeting),
+    metadata: { [MEETING_METADATA_KEY]: meeting.id },
     // Meeting text is untrusted, so Claude asks before acting. The mode can be changed in the chat.
     config: { provider, ...(provider.startsWith("claude/") ? { modeId: "default" } : {}) },
   };

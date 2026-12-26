@@ -49,5 +49,7 @@ export const MeetingSchema = z.object({
   exports: z.array(ExportResultSchema),
   /** Hidden from the main list; still searchable by agents. */
   archived: z.boolean().default(false),
+  /** The workspace the meeting belongs to, if any. */
+  workspaceId: z.string().nullable().default(null),
 });
 export type Meeting = z.infer<typeof MeetingSchema>;

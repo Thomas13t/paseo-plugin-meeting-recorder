@@ -32,7 +32,11 @@ export const StatusSchema = z.object({
 });
 export type Status = z.infer<typeof StatusSchema>;
 
-export const startRecordingRpc = defineRpc({ name: "start_recording", input: Empty, output: Id });
+export const startRecordingRpc = defineRpc({
+  name: "start_recording",
+  input: z.object({ workspaceId: z.string().optional() }),
+  output: Id,
+});
 export const stopRecordingRpc = defineRpc({ name: "stop_recording", input: Empty, output: Id });
 export const pauseRecordingRpc = defineRpc({
   name: "pause_recording",
@@ -79,6 +83,16 @@ export const archiveMeetingRpc = defineRpc({
   name: "archive_meeting",
   input: z.object({ id: z.string(), archived: z.boolean() }),
   output: Id,
+});
+export const setMeetingWorkspaceRpc = defineRpc({
+  name: "set_meeting_workspace",
+  input: z.object({ id: z.string(), workspaceId: z.string().nullable() }),
+  output: MeetingViewSchema,
+});
+export const listWorkspacesRpc = defineRpc({
+  name: "list_workspaces",
+  input: Empty,
+  output: z.object({ workspaces: z.array(z.object({ id: z.string(), name: z.string() })) }),
 });
 export const deleteMeetingRpc = defineRpc({ name: "delete_meeting", input: Id, output: Id });
 
