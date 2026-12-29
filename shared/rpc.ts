@@ -94,7 +94,12 @@ export const setMeetingWorkspaceRpc = defineRpc({
 export const listWorkspacesRpc = defineRpc({
   name: "list_workspaces",
   input: Empty,
-  output: z.object({ workspaces: z.array(z.object({ id: z.string(), name: z.string() })) }),
+  output: z.object({ workspaces: z.array(z.object({ id: z.string(), name: z.string(), project: z.string() })) }),
+});
+export const createWorkspaceRpc = defineRpc({
+  name: "create_workspace",
+  input: z.object({ name: z.string().trim().min(1).max(80) }),
+  output: Id,
 });
 export const deleteMeetingRpc = defineRpc({ name: "delete_meeting", input: Id, output: Id });
 

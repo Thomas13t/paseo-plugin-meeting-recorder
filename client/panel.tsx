@@ -64,6 +64,7 @@ export function MeetingRecorderPanel({ theme, layout, navigation, workspaceId }:
             setOpenId={setOpenId}
             navigation={navigation}
             workspaceId={workspaceId}
+            openSettings={() => setTab("settings")}
           />
         )}
         {tab === "settings" && <SettingsTab theme={theme} />}

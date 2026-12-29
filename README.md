@@ -93,7 +93,7 @@ Di default esce solo il riassunto. Con **Includi trascrizione completa** si aggi
 
 ## Lavorare su una riunione
 
-Apri una riunione e premi **Lavora con un agente**: parte una conversazione che ha già il riassunto e può leggere la trascrizione. Se il pannello è aperto in un workspace l'agente nasce lì, altrimenti nella cartella delle riunioni. Con Claude parte in modalità "Always Ask". Il contenuto della riunione viene inviato al provider dell'agente, anche se per i riassunti usi Ollama.
+Apri una riunione e premi **Lavora con un agente**, poi scegli dove: cerca un workspace per nome, creane uno nuovo scrivendone il nome (la cartella nasce in `$PASEO_HOME/meetings/workspaces`), oppure usa la cartella delle riunioni. Parte una conversazione che ha già il riassunto e può leggere la trascrizione. Con Claude parte in modalità "Always Ask". Il contenuto della riunione viene inviato al provider dell'agente, anche se per i riassunti usi Ollama.
 
 ## Archiviare ed eliminare
 

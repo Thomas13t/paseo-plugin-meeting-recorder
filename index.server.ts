@@ -5,10 +5,10 @@ import { openConversation } from "./server/conversation";
 import { enabledDestinations, exportMeetingTo, mergeResults, testDestination } from "./server/exporters";
 import { listSttModels, paseoSpeechDefault } from "./server/models";
 import { ensureCaptureBinary } from "./server/native";
-import { audioDir, localSpeechDir } from "./server/paths";
+import { audioDir, localSpeechDir, meetingsDir } from "./server/paths";
 import { Pipeline } from "./server/pipeline";
 import { type Capture, capturePermissions, startCapture } from "./server/recorder";
-import { applyNames, meetingTitle, participants, summaryMarkdown, transcriptLines, namesFor } from "./server/render";
+import { applyNames, meetingTitle, participants, summaryMarkdown, transcriptLines, namesFor, slugify } from "./server/render";
 import { readSecret, readSettings, writeSecret, writeSettings } from "./server/settings";
 import { allMeetings, createMeeting, deleteMeeting, matchMeeting, readMeeting, updateMeeting } from "./server/store";
 import { getTranscriptTool, searchMeetingsTool } from "./server/tools";
@@ -21,6 +21,7 @@ import {
   getSettingsRpc,
   getStatusRpc,
   listAvailableModelsRpc,
+  createWorkspaceRpc,
   listMeetingsRpc,
   listWorkspacesRpc,
   setMeetingWorkspaceRpc,
@@ -45,6 +46,9 @@ interface Active {
 
 export default function contribute(server: PluginServerContext) {
   const pipeline = new Pipeline();
+  // From Paseo 0.23 the client given to a handler closes when it returns. Processing goes on long
+  // after that, so it uses the plugin's own client where the host has one.
+  const longLived = (paseo: PluginHandlerContext["paseo"]) => (server as Partial<Pick<PluginServerContext, "paseo">>).paseo ?? paseo;
   // Loads the saved language before anything is rendered.
   void readSettings().catch((error) => console.error("Settings:", error.message));
   let active: Active | null = null;
@@ -81,7 +85,7 @@ export default function contribute(server: PluginServerContext) {
       m.durationSeconds = seconds;
       m.warnings = [...capture.warnings, ...(error ? [error] : [])];
     });
-    await pipeline.enqueue({ id: session.id, paseo, transcribe: true });
+    await pipeline.enqueue({ id: session.id, paseo: longLived(paseo), transcribe: true });
   }
 
   server.handle(startRecordingRpc, async ({ workspaceId }, { paseo }) => {
@@ -104,7 +108,7 @@ export default function contribute(server: PluginServerContext) {
         if (active !== session || session.stopping) return;
         // No error means the user stopped it from the menu bar.
         if (error) pipeline.lastError = `Recording ended unexpectedly: ${error}`;
-        await finish(session, paseo).catch((e) => console.error(e.message));
+        await finish(session, longLived(paseo)).catch((e) => console.error(e.message));
       });
       return { id: meeting.id };
     } catch (error) {
@@ -172,14 +176,14 @@ export default function contribute(server: PluginServerContext) {
     assertIdle(id);
     const meeting = await readMeeting(id);
     if (!meeting.segments.length) throw new Error("This meeting has no transcript");
-    await pipeline.enqueue({ id, paseo, transcribe: false });
+    await pipeline.enqueue({ id, paseo: longLived(paseo), transcribe: false });
     return { id };
   });
 
   server.handle(retranscribeRpc, async ({ id }, { paseo }) => {
     assertIdle(id);
     if (!(await readMeeting(id)).audioFile) throw new Error("The audio of this meeting was not kept");
-    await pipeline.enqueue({ id, paseo, transcribe: true });
+    await pipeline.enqueue({ id, paseo: longLived(paseo), transcribe: true });
     return { id };
   });
 
@@ -199,7 +203,17 @@ export default function contribute(server: PluginServerContext) {
 
   server.handle(listWorkspacesRpc, async (_input, { paseo }) => {
     const { entries } = await paseo.workspaces.list();
-    return { workspaces: entries.map((w) => ({ id: w.id, name: w.title || w.name })) };
+    return {
+      workspaces: entries.map((w) => ({ id: w.id, name: w.title || w.name, project: w.projectDisplayName ?? "" })),
+    };
+  });
+
+  server.handle(createWorkspaceRpc, async ({ name }, { paseo }) => {
+    // Plugins cannot create workspaces without a folder, so each new one gets its own.
+    const path = join(meetingsDir(), "workspaces", slugify(name));
+    await mkdir(path, { recursive: true, mode: 0o700 });
+    const workspace = await paseo.workspaces.create({ source: { kind: "directory", path }, title: name.trim() });
+    return { id: workspace.id };
   });
 
   server.handle(deleteMeetingRpc, async ({ id }) => {

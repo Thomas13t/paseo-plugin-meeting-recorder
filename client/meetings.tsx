@@ -1,6 +1,6 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { type PluginScreenProps, useRpc } from "@getpaseo/plugin/client";
-import { copyText, Markdown, SettingsSelect, TextInput, useToast } from "@getpaseo/plugin/client/ui";
+import { copyText, Markdown, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
@@ -11,7 +11,6 @@ import {
   getMeetingRpc,
   getSettingsRpc,
   listMeetingsRpc,
-  listWorkspacesRpc,
   setMeetingWorkspaceRpc,
   openConversationRpc,
   type MeetingView,
@@ -21,16 +20,7 @@ import {
   type Status,
 } from "../shared/rpc";
 import { Button, clock, fontSize, Label, Notice, Row, useStrings } from "./kit";
-
-const inputStyle = (theme: PluginTheme) => ({
-  color: theme.colors.foreground,
-  fontSize: fontSize(theme, "base"),
-  borderWidth: 1,
-  borderColor: theme.colors.border,
-  borderRadius: 8,
-  paddingHorizontal: 10,
-  paddingVertical: 8,
-});
+import { inputStyle, useWorkspaceList, WorkspacePicker } from "./workspace-picker";
 
 interface Props {
   theme: PluginTheme;
@@ -39,9 +29,10 @@ interface Props {
   setOpenId(id: string | null): void;
   navigation?: PluginScreenProps["navigation"];
   workspaceId?: string;
+  openSettings(): void;
 }
 
-export function MeetingsTab({ theme, status, openId, setOpenId, navigation, workspaceId }: Props) {
+export function MeetingsTab({ theme, status, openId, setOpenId, navigation, workspaceId, openSettings }: Props) {
   const strings = useStrings();
   const [query, setQuery] = useState("");
   const [archived, setArchived] = useState(false);
@@ -61,6 +52,7 @@ export function MeetingsTab({ theme, status, openId, setOpenId, navigation, work
         back={() => setOpenId(null)}
         navigation={navigation}
         workspaceId={workspaceId}
+        openSettings={openSettings}
       />
     );
   }
@@ -167,9 +159,9 @@ function MeetingActions({
   );
 }
 
-type DetailProps = Pick<Props, "theme" | "status" | "navigation" | "workspaceId"> & { id: string; back(): void };
+type DetailProps = Pick<Props, "theme" | "status" | "navigation" | "workspaceId" | "openSettings"> & { id: string; back(): void };
 
-function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProps) {
+function Detail({ theme, id, status, back, navigation, workspaceId, openSettings }: DetailProps) {
   const strings = useStrings();
   const get = useRpc(getMeetingRpc);
   const queryClient = useQueryClient();
@@ -184,6 +176,8 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
   }, [jobStage, refetch]);
 
   const [showTranscript, setShowTranscript] = useState(false);
+  const [choosingWorkspace, setChoosingWorkspace] = useState(false);
+  const [askDestination, setAskDestination] = useState(false);
   const [include, setInclude] = useState<boolean | null>(null);
   const getSettings = useRpc(getSettingsRpc);
   const settings = useQuery({ queryKey: ["meeting-recorder", "settings"], queryFn: () => getSettings({}) });
@@ -191,8 +185,9 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
 
   const openConversation = useRpc(openConversationRpc);
   const conversationMutation = useMutation({
-    mutationFn: () => openConversation({ id, workspaceId }),
+    mutationFn: (target: string | null) => openConversation({ id, workspaceId: target ?? undefined }),
     onSuccess: ({ agentId }) => {
+      setChoosingWorkspace(false);
       if (navigation) navigation.openAgent({ agentId });
       else toast.show(strings.detail.created);
     },
@@ -202,10 +197,18 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
   const exportNow = useRpc(exportMeetingRpc);
   const regenerateMutation = useMutation({ mutationFn: () => regenerate({ id }) });
   const retranscribeMutation = useMutation({ mutationFn: () => retranscribe({ id }) });
-  const exportMutation = useMutation({ mutationFn: () => exportNow({ id, includeTranscript }), onSuccess: () => refetch() });
+  const exportMutation = useMutation({
+    mutationFn: (destinations?: "appleNotes"[]) => exportNow({ id, includeTranscript, destinations }),
+    onSuccess: () => {
+      setAskDestination(false);
+      return refetch();
+    },
+  });
+  const output = settings.data?.settings.output;
+  const hasDestination = !!output && (output.folder.enabled || output.appleNotes.enabled || output.notion.enabled || output.webhook.enabled);
   const data = meeting.data;
   const error =
-    meeting.error ?? conversationMutation.error ?? regenerateMutation.error ?? retranscribeMutation.error ?? exportMutation.error;
+    meeting.error ?? conversationMutation.error ?? regenerateMutation.error ?? retranscribeMutation.error;
 
   return (
     <View style={{ gap: 14 }}>
@@ -217,7 +220,7 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
             tone="primary"
             label={conversationMutation.isPending ? strings.detail.opening : strings.detail.work}
             disabled={conversationMutation.isPending || !!job}
-            onPress={() => conversationMutation.mutate()}
+            onPress={() => setChoosingWorkspace(!choosingWorkspace)}
           />
         ) : null}
         {data ? (
@@ -232,6 +235,17 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
           />
         ) : null}
       </Row>
+      {choosingWorkspace ? (
+        <WorkspacePicker
+          theme={theme}
+          title={strings.picker.agentTitle}
+          noneLabel={strings.picker.noneForAgent}
+          currentId={workspaceId ?? data?.meeting.workspaceId}
+          busy={conversationMutation.isPending}
+          onPick={(target) => conversationMutation.mutate(target)}
+          onCancel={() => setChoosingWorkspace(false)}
+        />
+      ) : null}
       {error ? <Notice theme={theme} tone="danger" text={error.message} /> : null}
       {job ? <Notice theme={theme} tone="warning" text={`${strings.progress[job.detail] ?? job.detail}…`} /> : null}
       {data?.meeting.error ? <Notice theme={theme} tone="danger" text={data.meeting.error} /> : null}
@@ -251,7 +265,7 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
             <Markdown>{data.summaryMarkdown}</Markdown>
           )}
 
-          <WorkspacePicker view={data} onChanged={(next) => queryClient.setQueryData(key, next)} />
+          <MeetingWorkspace theme={theme} view={data} onChanged={(next) => queryClient.setQueryData(key, next)} />
 
           <Speakers theme={theme} view={data} onRenamed={(next) => queryClient.setQueryData(key, next)} />
 
@@ -263,12 +277,22 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
                 disabled={!!job || !data.meeting.segments.length || regenerateMutation.isPending}
                 onPress={() => regenerateMutation.mutate()}
               />
-              <Button theme={theme} tone="primary" label={strings.detail.export} disabled={!!job || exportMutation.isPending} onPress={() => exportMutation.mutate()} />
+              <Button theme={theme} tone="primary" label={strings.detail.export} disabled={!!job || exportMutation.isPending} onPress={() => (hasDestination ? exportMutation.mutate(undefined) : setAskDestination(true))} />
               <Switch accessibilityLabel={strings.detail.include} value={includeTranscript} onValueChange={setInclude} />
               <Label theme={theme} muted>
                 {strings.detail.include}
               </Label>
             </Row>
+            {askDestination && !hasDestination ? (
+              <View style={{ gap: 8 }}>
+                <Notice theme={theme} tone="warning" text={strings.detail.noDestination} />
+                <Row>
+                  <Button theme={theme} label={strings.detail.exportNotes} disabled={exportMutation.isPending} onPress={() => exportMutation.mutate(["appleNotes"])} />
+                  <Button theme={theme} label={strings.detail.openSettings} onPress={openSettings} />
+                </Row>
+              </View>
+            ) : null}
+            {exportMutation.error ? <Notice theme={theme} tone="danger" text={exportMutation.error.message} /> : null}
             {(exportMutation.data?.results ?? data.meeting.exports).map((result) => (
               <Notice key={result.destination} theme={theme} tone={result.ok ? "success" : "danger"} text={`${result.destination}: ${result.detail}`} />
             ))}
@@ -286,28 +310,39 @@ function Detail({ theme, id, status, back, navigation, workspaceId }: DetailProp
 }
 
 /** Which workspace the meeting belongs to; matters when agents only see their own. */
-function WorkspacePicker({ view, onChanged }: { view: MeetingView; onChanged(next: MeetingView): void }) {
+function MeetingWorkspace({ theme, view, onChanged }: { theme: PluginTheme; view: MeetingView; onChanged(next: MeetingView): void }) {
   const strings = useStrings();
-  const list = useRpc(listWorkspacesRpc);
+  const [open, setOpen] = useState(false);
   const assign = useRpc(setMeetingWorkspaceRpc);
-  const workspaces = useQuery({ queryKey: ["meeting-recorder", "workspaces"], queryFn: () => list({}) });
-  const mutation = useMutation({ mutationFn: assign, onSuccess: onChanged });
-  const current = view.meeting.workspaceId ?? "";
-  const options = [
-    { value: "", label: strings.detail.noWorkspace },
-    ...(workspaces.data?.workspaces ?? []).map((w) => ({ value: w.id, label: w.name })),
-  ];
+  const workspaces = useWorkspaceList();
+  const mutation = useMutation({
+    mutationFn: assign,
+    onSuccess: (next) => {
+      setOpen(false);
+      onChanged(next);
+    },
+  });
+  const current = view.meeting.workspaceId;
   // A workspace that was archived since still shows what the meeting is assigned to.
-  if (!options.some((o) => o.value === current)) options.push({ value: current, label: current });
+  const name = current ? (workspaces.data?.workspaces.find((w) => w.id === current)?.name ?? current) : strings.detail.noWorkspace;
   return (
-    <SettingsSelect
-      label={strings.detail.workspace}
-      error={(workspaces.error ?? mutation.error)?.message ?? null}
-      value={current}
-      options={options}
-      disabled={mutation.isPending}
-      onValueChange={(value) => mutation.mutate({ id: view.meeting.id, workspaceId: value || null })}
-    />
+    <View style={{ gap: 8 }}>
+      <Row>
+        <Button theme={theme} label={`${strings.detail.workspace}: ${name} ▾`} onPress={() => setOpen(!open)} />
+      </Row>
+      {open ? (
+        <WorkspacePicker
+          theme={theme}
+          title={strings.picker.meetingTitle}
+          noneLabel={strings.detail.noWorkspace}
+          currentId={current}
+          busy={mutation.isPending}
+          onPick={(workspaceId) => mutation.mutate({ id: view.meeting.id, workspaceId })}
+          onCancel={() => setOpen(false)}
+        />
+      ) : null}
+      {mutation.error ? <Notice theme={theme} tone="danger" text={mutation.error.message} /> : null}
+    </View>
   );
 }
 

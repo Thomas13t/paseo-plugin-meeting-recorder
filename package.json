@@ -47,7 +47,7 @@
     "prepublishOnly": "npm run sync:repo && npm test && npm run build"
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.22.4",
+    "@getpaseo/plugin": "^0.23.0",
     "@tanstack/react-query": "^5.90.11",
     "@types/node": "^20.9.0",
     "@types/react": "~19.2.0",

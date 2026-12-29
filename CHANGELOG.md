@@ -2,6 +2,17 @@
 
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il versionamento è [semver](https://semver.org/lang/it/).
 
+## [Unreleased]
+
+### Aggiunto
+
+- Scelta del workspace con ricerca per nome e creazione di uno nuovo.
+
+### Corretto
+
+- Su Paseo 0.23 il riassunto con l'agente Paseo falliva.
+- "Esporta ora" senza destinazioni attive ora spiega cosa fare accanto al pulsante.
+
 ## [1.4.0] - 2026-12-27
 
 ### Aggiunto
